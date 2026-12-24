@@ -338,6 +338,7 @@ footer p { max-width: 62em; }
   .facts { grid-column: 1 / -1; }
   .facts p { max-width: none; }
   #policy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  #policy dt { padding-bottom: 14px; }
   #policy dd { border-top: 1px solid var(--line); padding: 14px 0 14px 40px; max-width: none; }
 }
 @media (min-width: 900px) {
