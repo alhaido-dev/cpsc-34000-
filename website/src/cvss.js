@@ -1,6 +1,6 @@
 // cvss.js: the CVSS 3.1 base score, following the formula FIRST publishes at
-// https://www.first.org/cvss/v3-1/specification-document
-import { clip } from './guard.js';
+// https://www.first.org/cvss/v3.1/specification-document
+import { fits } from './guard.js';
 
 // Each option is [code, label, weight]. Scope has no weight: it changes the formula.
 export const METRICS = [
@@ -28,7 +28,8 @@ const EXTRAS = new Set(['E', 'RL', 'RC', 'CR', 'IR', 'AR', 'MAV', 'MAC', 'MPR', 
 // Reads "CVSS:3.1/AV:N/AC:L/..." and returns { AV: 'N', ... }, or null if any part is
 // unknown, repeated or missing. The text is split, never matched against a pattern.
 export function parseVector(text) {
-  const [version, ...parts] = clip(text, 200).trim().toUpperCase().split('/');
+  if (!fits(text, 200)) return null;
+  const [version, ...parts] = text.trim().toUpperCase().split('/');
   if (version !== 'CVSS:3.1' && version !== 'CVSS:3.0') return null;
   const found = new Map();
   for (const part of parts) {

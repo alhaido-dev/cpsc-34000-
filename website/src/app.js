@@ -28,6 +28,7 @@ const SORT = new Map([
   ['old', (a, b) => a.date.localeCompare(b.date)],
 ]);
 const ticks = new Map([...document.querySelectorAll('#protect input')].map((box) => [box.id, box]));
+const DRAFT_SIZE = 400;
 
 const RULES = {
   cve: (value) => (onScale.includes(library.find(value)) ? library.find(value).id : undefined),
@@ -35,8 +36,8 @@ const RULES = {
   query: (value) => (typeof value === 'string' ? clip(value, 80) : undefined),
   show: (value) => (SHOW.has(value) ? value : undefined),
   sort: (value) => (SORT.has(value) ? value : undefined),
-  draft: (value) => (typeof value === 'string' ? clip(value, 400) : undefined),
-  done: (value) => (Array.isArray(value) ? value.slice(0, 100).filter((id) => ticks.has(id)) : undefined),
+  draft: (value) => (typeof value === 'string' ? clip(value, DRAFT_SIZE) : undefined),
+  done: (value) => (Array.isArray(value) ? [...ticks.keys()].filter((id) => value.slice(0, 100).includes(id)) : undefined),
 };
 
 const state = {
@@ -73,7 +74,7 @@ const slider = { node: null, line: null, at: () => 0, over: () => 0 };
 const switches = new Map(); // 'AV:N' -> its radio button
 
 function buildScale() {
-  const best = onScale.toReversed();
+  const best = [...onScale].reverse();
   $('pick').append(...['Critical', 'High', 'Medium', 'Low'].flatMap((level) => {
     const flaws = best.filter((cve) => severity(cve.score) === level);
     return flaws.length ? [el('optgroup', { label: level }, flaws.map((cve) => el('option', { value: cve.id }, cve.name)))] : [];
@@ -99,6 +100,7 @@ function buildScale() {
   $('vector').addEventListener('input', () => {
     const chosen = parseVector($('vector').value);
     $('vectorNote').textContent = chosen ? '' : 'Not a complete CVSS 3.1 vector yet.';
+    $('reset').disabled = false;
     if (!chosen) return;
     state.vector = toVector(chosen);
     showScore();
@@ -107,7 +109,9 @@ function buildScale() {
     const box = $('ruler').getBoundingClientRect();
     const distance = (block) => Math.hypot(block.x - (event.clientX - box.left), (block.y - (event.clientY - box.top)) / 3);
     const nearest = blocks.reduce((best, block) => (distance(block) < distance(best) ? block : best));
-    choose(nearest.id);
+    // While the scale sticks to the top, its blocks are out of sight. A tap must not pick one then.
+    const visible = document.elementFromPoint(box.left + nearest.x, box.top + nearest.y);
+    if ($('ruler').contains(visible)) choose(nearest.id);
   });
   new ResizeObserver(drawRuler).observe($('ruler'));
 }
@@ -221,9 +225,11 @@ function drawRuler() {
 // ---------------------------------------------------------------------------
 // The attacks
 // ---------------------------------------------------------------------------
+// Browsers obey the policy only in <head>. If a host puts anything visible in front of it, it
+// ends up in <body> and is ignored, so the page must not present it as active.
 const policy = new Map(
-  document.querySelector('meta[http-equiv="Content-Security-Policy"]').content
-    .split('; ').map((line) => [line.split(' ')[0], line]),
+  (document.head.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content ?? '')
+    .split('; ').filter(Boolean).map((line) => [line.split(' ')[0], line]),
 );
 const attacks = makeAttacks(library, RULES);
 const verdicts = new Map();
@@ -237,7 +243,7 @@ function buildAttacks() {
     verdicts.set(attack.id, verdict);
     const defense = attack.code
       ? attack.code.map(String).join('\n\n')
-      : attack.policy.map((name) => policy.get(name)).join(';\n');
+      : attack.policy.map((name) => policy.get(name) ?? `${name}: not active`).join(';\n');
     return el('li', { id: `attack-${attack.id}` },
       el('div', { class: 'tried' },
         el('h3', null, attack.title),
@@ -246,7 +252,7 @@ function buildAttacks() {
       el('div', { class: 'result' },
         verdict,
         el('details', null,
-          el('summary', null, attack.code ? 'Code that stopped it' : 'Policy that stopped it'),
+          el('summary', null, attack.code ? 'See the code' : 'See the rules'),
           codeBlock(defense))));
   }));
   $('again').addEventListener('click', runAttacks);
@@ -289,7 +295,7 @@ function copyFrom(button, getText) {
 // The visitor's own text, put through the same checks
 function buildTry() {
   $('draft').addEventListener('input', () => {
-    state.draft = clip($('draft').value, 400);
+    state.draft = clip($('draft').value, DRAFT_SIZE);
     showTry();
   });
 }
@@ -302,10 +308,15 @@ function showTry() {
   const hidden = shown.querySelectorAll('mark').length;
   const made = shown.querySelectorAll('*').length - hidden;
   const known = library.find(trimmed);
+  const link = text.length === DRAFT_SIZE
+    ? 'Not checked. The box is full, so the end of the link may be missing.'
+    : safeLink(trimmed)
+      ? `Allowed: https, and on the list of ${HOSTS.size} trusted sites.`
+      : `Refused. Links must use https and go to one of ${HOSTS.size} listed sites.`;
 
   $('tried').replaceChildren(
     ...reading('As text on the page', [shown, `${[...text].length} characters, ${hidden} hidden, ${made} elements created.`]),
-    ...reading('As a link', [safeLink(trimmed) ? `Allowed: https, and on the list of ${HOSTS.size} trusted sites.` : `Refused. Links must use https and go to one of ${HOSTS.size} listed sites.`]),
+    ...reading('As a link', [link]),
     ...reading('As a CVE number', [known ? el('span', null, 'Found: ', flawLink(known.id), '.') : 'No match in this library.']),
     ...reading('As saved settings', [readSettings(text)]),
   );
@@ -371,7 +382,11 @@ function flawRow(cve) {
   if (cve.attack) links.push(el('a', { href: `#attack-${cve.attack}` }, 'See it tried on this page'));
   if (onScale.includes(cve)) {
     const button = el('button', { type: 'button', class: 'quiet' }, 'Show on the scale');
-    button.addEventListener('click', () => { choose(cve.id); $('severity').scrollIntoView(); });
+    button.addEventListener('click', () => {
+      choose(cve.id);
+      $('severity').scrollIntoView();
+      $('pick').focus({ preventScroll: true });
+    });
     links.push(button);
   }
 
@@ -390,7 +405,9 @@ function flawRow(cve) {
 
 function showLibrary() {
   const found = library.search(state.query).filter(SHOW.get(state.show)).sort(SORT.get(state.sort));
-  $('flaws').replaceChildren(...found.map((cve) => rows.get(cve.id)));
+  const list = found.map((cve) => rows.get(cve.id));
+  // Moving a row takes the keyboard focus away from it, so a list that is already right stays put.
+  if (list.length !== $('flaws').childElementCount || list.some((row, i) => row !== $('flaws').children[i])) $('flaws').replaceChildren(...list);
   $('found').textContent = found.length === 1 ? '1 flaw' : `${found.length} flaws`;
   $('none').hidden = found.length > 0;
   if ($('query').value !== state.query) $('query').value = state.query;
@@ -412,14 +429,16 @@ function followAddress() {
   if (!row.isConnected) clearFilters();
   row.open = true;
   row.scrollIntoView();
+  row.querySelector('summary').focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------------------
 // The checklist, and the policy in plain words
 // ---------------------------------------------------------------------------
 function buildChecklist() {
-  $('protect').addEventListener('change', () => {
-    state.done = [...ticks].filter(([, box]) => box.checked).map(([id]) => id);
+  $('protect').addEventListener('change', ({ target }) => {
+    Object.assign(state, loadTicks()); // another tab may have saved some since
+    state.done = [...ticks.keys()].filter((id) => (id === target.id ? target.checked : state.done.includes(id)));
     showChecklist();
     saveTicks();
   });
@@ -438,7 +457,7 @@ const MEANINGS = new Map([
   ['style-src', 'The same fingerprint rule for the page’s styles.'],
   ['font-src', 'The typeface is stored inside the page, so no font service learns about your visit.'],
   ['img-src', 'No pictures from anywhere. The page draws its own.'],
-  ['connect-src', 'The script cannot contact any server.'],
+  ['connect-src', 'The script cannot fetch or send data. WebRTC, made for video calls, is not covered.'],
   ['base-uri', 'No injected tag can redirect the page’s links.'],
   ['form-action', 'Forms cannot be sent anywhere.'],
   ['require-trusted-types-for', 'Text cannot be turned into HTML or code.'],
@@ -446,7 +465,8 @@ const MEANINGS = new Map([
 ]);
 
 function buildPolicy() {
-  $('policy').append(...[...policy].flatMap(([name, line]) => [
+  if (policy.size === 0) $('policy').replaceWith(el('p', { class: 'prose' }, 'None are active on this copy of the page. Something was added in front of them, so your browser ignores them.'));
+  else $('policy').append(...[...policy].flatMap(([name, line]) => [
     el('dt', null, el('code', null, line)),
     el('dd', null, MEANINGS.get(name) ?? ''),
   ]));
@@ -470,11 +490,20 @@ buildChecklist();
 buildPolicy();
 buildAttacks();
 buildTry();
-copyFrom($('copyVector'), () => state.vector);
+copyFrom($('copyVector'), () => $('vector').value);
 document.addEventListener('submit', (event) => event.preventDefault());
 showAll();
-addEventListener('hashchange', followAddress);
 followAddress();
+addEventListener('hashchange', followAddress);
+// A link to the address that is already open does not count as a change.
+document.addEventListener('click', ({ target }) => {
+  if (target.closest('a')?.hash === location.hash) setTimeout(followAddress);
+});
+// When you come back to a page, browsers empty some of its boxes or refill them with old choices.
+addEventListener('pageshow', () => setTimeout(() => {
+  Object.assign(state, loadTicks());
+  showAll();
+}));
 runAttacks();
 
 // On claude.ai a new version of the page reloads it for people who have it open. This

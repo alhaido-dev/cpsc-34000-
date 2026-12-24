@@ -5,13 +5,15 @@
 // Each fixed flaw keeps a test, so that a later change cannot quietly bring it back
 // (CVE-2024-6387, regreSSHion).
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { OUTPUT, SOURCE, build, fingerprint } from '../build.mjs';
 import { makeAttacks } from '../src/attacks.js';
 import { METRICS, baseScore, explain, parseVector, severity, toVector } from '../src/cvss.js';
-import { HOSTS, clip, draw, el, makeLibrary, readSaved, reveal, safeLink } from '../src/guard.js';
+import { ATTRIBUTES, DRAWING_TAGS, HOSTS, TAGS, clip, draw, el, fits, makeLibrary, readSaved, reveal, safeLink } from '../src/guard.js';
 
 const { cves, catalog } = JSON.parse(readFileSync(join(SOURCE, 'cves.json'), 'utf8'));
 const library = makeLibrary(cves);
@@ -25,9 +27,29 @@ const took = (action) => {
 
 // --- The guards -------------------------------------------------------------------
 
-test('clip limits length and ignores anything that is not text', () => {
+test('the lists of what is allowed change only on purpose', () => {
+  assert.equal([...TAGS].join(' '), 'a button code dd details div dt fieldset h3 h4 i input label legend li mark optgroup option p pre small span strong summary');
+  assert.equal([...DRAWING_TAGS].join(' '), 'g line path polygon rect text title');
+  assert.equal([...ATTRIBUTES].join(' '), 'class d for height id label name open points role rx type value width x x1 x2 y y1 y2');
+  assert.equal([...HOSTS].join(' '), 'www.cve.org nvd.nist.gov pages.nist.gov www.cisa.gov www.first.org www.nomoreransom.org www.ic3.gov www.identitytheft.gov www.reportfraud.police.uk antifraudcentre-centreantifraude.ca www.cyber.gov.au');
+});
+
+test('clip and fits limit length and ignore anything that is not text', () => {
   assert.equal(clip('abcdef', 3), 'abc');
-  for (const value of [undefined, null, 5, {}, ['a'], { toString: () => 'x' }]) assert.equal(clip(value, 3), '');
+  assert.ok(fits('abc', 3) && !fits('abcd', 3));
+  for (const value of [undefined, null, 5, {}, ['a'], { toString: () => 'x' }]) {
+    assert.equal(clip(value, 3), '');
+    assert.equal(fits(value, 3), false);
+  }
+});
+
+test('text that is checked is never shortened first', () => {
+  // Browsers ignore U+FE00, so this opens www.cve.org.evil.example. Cut short, it looks like www.cve.org.
+  assert.equal(safeLink(`https://www.cve.org${'\ufe00'.repeat(3000)}.evil.example/`), null);
+  assert.equal(library.find('CVE-2021-44228      and more'), null);
+  const vector = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H';
+  assert.ok(parseVector(vector));
+  assert.equal(parseVector(`${vector}${' '.repeat(200)}/and more`), null);
 });
 
 test('safeLink accepts the listed sites over https', () => {
@@ -71,13 +93,16 @@ test('el and draw refuse tags and attributes that can run code or load files (CV
     assert.throws(() => el('a', { [name]: 'x' }), /Attribute not allowed/, name);
     assert.throws(() => draw('g', { [name]: 'x' }), /Attribute not allowed/, name);
   }
-  assert.deepEqual(el('a', { href: 'javascript:alert(1)' }, 'text').set, {}, 'a bad link becomes plain text');
+  for (const href of ['javascript:alert(1)', '//evil.example/', '/\\evil.example', '/page', '?x', 'page.html', ' #x', '', 'https://evil.example/']) {
+    assert.deepEqual(el('a', { href }, 'text').set, {}, `${href} becomes plain text`);
+  }
   assert.deepEqual(el('a', { href: 'https://www.cve.org/' }).set, { href: 'https://www.cve.org/', rel: 'noopener noreferrer' });
   assert.deepEqual(el('p', { class: 'a' }, '<b>', ['c']).children, ['<b>', 'c'], 'strings are added as strings');
 });
 
 test('reveal labels every hidden character and keeps the rest (CVE-2021-42574)', () => {
-  const hidden = '\u0000\u0008\u001b\u007f\u0085\u00ad\u061c\u180e\u200b\u200d\u200e\u200f\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2060\u2066\u2067\u2068\u2069\ufeff\u{e0041}';
+  const hidden = '\u0000\u0008\u001b\u007f\u0085\u00ad\u061c\u180e\u200b\u200d\u200e\u200f\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2060\u2066\u2067\u2068\u2069\ufeff\u{e0041}'
+    + '\u034f\u115f\u1160\u17b4\u17b5\u180b\u180f\u2800\u3164\ufe00\ufe0f\uffa0\ufff0\ufff9\ufffa\ufffb\ufffc\u{1bca0}\u{1d159}\u{1d173}\u{e0080}\u{e0100}\u{e01ef}\u{e0fff}';
   for (const character of hidden) {
     const code = `U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
     assert.deepEqual(reveal(`a${character}b`), ['a', { hidden: code }, 'b']);
@@ -85,6 +110,15 @@ test('reveal labels every hidden character and keeps the rest (CVE-2021-42574)',
   const ordinary = 'Tab\tand\nnew line, café, 漢字, עברית, العربية, 😀 <b>"&\'';
   assert.deepEqual(reveal(ordinary), [ordinary]);
   assert.deepEqual(reveal(''), []);
+});
+
+test('reveal keeps emoji whole, but not text hidden behind one', () => {
+  for (const emoji of ['❤\ufe0f', '☺\ufe0e', '1\ufe0f\u20e3', '👩🏽\u200d💻', '👨\u200d👩\u200d👧', '🏳\ufe0f\u200d🌈', '🧑🏿\u200d🤝\u200d🧑🏻']) {
+    assert.deepEqual(reveal(`a ${emoji} b`), [`a ${emoji} b`]);
+  }
+  assert.deepEqual(reveal('😀\u{e0158}\u{e0159}'), ['😀', { hidden: 'U+E0158' }, { hidden: 'U+E0159' }]);
+  assert.deepEqual(reveal('❤\ufe0f\ufe0f'), ['❤\ufe0f', { hidden: 'U+FE0F' }]);
+  assert.deepEqual(reveal('漢\u{e0100}'), ['漢', { hidden: 'U+E0100' }]);
 });
 
 test('find returns listed flaws only, never something built in (CVE-2025-55182)', () => {
@@ -103,7 +137,16 @@ test('search finds plain words and treats symbols as text', () => {
   assert.deepEqual(library.search('HEARTBLEED').map((cve) => cve.id), ['CVE-2014-0160']);
   assert.deepEqual(library.search('  logging   java ').map((cve) => cve.name), ['Log4Shell']);
   assert.ok(library.search("don't").length > 0, 'a straight apostrophe finds a curly one');
+  assert.equal(library.search(`${' '.repeat(80)}heartbleed`).length, cves.length, 'only the first 80 characters count');
+  for (const cve of cves) assert.ok(library.search(cve.id).includes(cve), cve.id);
   for (const text of ['(((((', '[a-', '\\', '.*', '(a+)+$', '$&', '^', '__proto__x']) assert.deepEqual(library.search(text), []);
+});
+
+test('search finds what the list and the search box promise', () => {
+  assert.deepEqual(library.search('ransomware').filter((cve) => cve.ransomware), cves.filter((cve) => cve.ransomware));
+  assert.deepEqual(library.search('exploited').filter((cve) => cve.exploited), cves.filter((cve) => cve.exploited));
+  const examples = page.match(/id="query"[^>]* placeholder="([^"]+)"/)[1].split(', ');
+  for (const example of examples) assert.ok(library.search(example).length > 0, example);
 });
 
 test('huge input is answered at once (CVE-2022-25883)', () => {
@@ -179,6 +222,24 @@ test('all 2,592 combinations give the exact score and a full sentence', () => {
   }
 });
 
+test('the words for scores and answers are the right ones', () => {
+  const words = [[0, 'None'], [0.1, 'Low'], [3.9, 'Low'], [4, 'Medium'], [6.9, 'Medium'], [7, 'High'], [8.9, 'High'], [9, 'Critical'], [10, 'Critical']];
+  for (const [score, word] of words) assert.equal(severity(score), word, String(score));
+  const answers = METRICS.map(({ key, options }) => `${key} ${options.map(([code, label]) => `${code}=${label}`).join(' ')}`);
+  assert.deepEqual(answers, [
+    'AV N=Internet A=Nearby L=Device P=Touch', 'AC L=Easy H=Hard', 'PR N=None L=User H=Admin', 'UI N=No R=Yes', 'S U=No C=Yes',
+    'C N=None L=Some H=All', 'I N=None L=Some H=All', 'A N=None L=Some H=All',
+  ]);
+  assert.equal(
+    explain(parseVector('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H')),
+    'Anyone on the internet can attack it. It works every time, needs no account, and nobody has to click anything. If it succeeds, all data can be read, anything can be changed and the service can be shut down. The damage reaches beyond the flawed program.',
+  );
+  assert.equal(
+    explain(parseVector('CVSS:3.1/AV:P/AC:H/PR:H/UI:R/S:U/C:L/I:N/A:L')),
+    'An attacker has to touch the device. It takes luck or preparation, needs an administrator account, and a victim has to do something first, such as open a page or file. If it succeeds, some data can be read and the service can be slowed.',
+  );
+});
+
 test('parseVector refuses broken vectors', () => {
   const good = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H';
   assert.ok(parseVector(` ${good.toLowerCase()} `));
@@ -211,13 +272,26 @@ test('the data is complete and consistent', () => {
   assert.ok(catalog.listed < catalog.records && catalog.ransomware < catalog.listed && catalog.topShare < catalog.listed);
 });
 
+test('sentences written by hand still agree with the data', () => {
+  const named = (name) => cves.find((cve) => cve.name.startsWith(name));
+  const text = page.replace(/<(script|style)>[\s\S]*?<\/\1>/g, '');
+  const says = (sentence, fact) => { assert.ok(text.includes(sentence), sentence); assert.ok(fact, `no longer true: ${sentence}`); };
+  says('The jQuery flaw scored only 6.9 and is on the list.', named('jQuery').score === 6.9 && named('jQuery').exploited);
+  says('The xz backdoor scored 10.0 and is not', named('xz backdoor').score === 10 && !named('xz backdoor').exploited);
+  says('Ten kinds of mistake cause nearly half of them', catalog.top.length === 10 && catalog.topShare / catalog.listed > 0.42 && catalog.topShare / catalog.listed < 0.5);
+  says('is from 2008, and CISA listed it as exploited in 2026', named('Conficker').date.startsWith('2008') && named('Conficker').exploited.startsWith('2026'));
+  // The formula above does not cover CVSS 4.0, so these were compared with the official records.
+  const newer = cves.filter((cve) => !cve.version.startsWith('3')).map((cve) => `${cve.id} ${cve.version} ${cve.score}`);
+  assert.deepEqual(newer, ['CVE-2026-140097 4.0 9.1', 'CVE-2026-132224 4.0 7.1']);
+});
+
 // --- The sources and the built page -------------------------------------------------
 
 const sources = readdirSync(SOURCE).filter((name) => /\.(js|css|html|json)$/.test(name));
 
-test('no source file hides a character (CVE-2021-42574)', () => {
+test('the sources hold plain characters only, so nothing can hide in them (CVE-2021-42574)', () => {
   const files = [...sources.map((name) => join(SOURCE, name)), join(SOURCE, '..', 'build.mjs'), OUTPUT];
-  for (const file of files) assert.deepEqual(reveal(readFileSync(file, 'utf8')).filter((part) => part.hidden), [], file);
+  for (const file of files) assert.deepEqual(readFileSync(file, 'utf8').match(/[^\n\x20-\x7e’]/gu), null, file);
 });
 
 test('only attacks.js touches features that turn text into HTML or code (CVE-2020-11023, CVE-2024-47875)', () => {
@@ -234,6 +308,21 @@ test('the published page matches the sources', () => {
   assert.doesNotMatch(page, /\{\{\w+\}\}/);
 });
 
+test('the build stops on a mistake, and works through a symbolic link', (t) => {
+  const copy = mkdtempSync(join(tmpdir(), 'field-guide-'));
+  t.after(() => rmSync(copy, { recursive: true }));
+  const website = join(copy, 'website');
+  cpSync(join(SOURCE, '..'), website, { recursive: true, filter: (path) => !path.includes('node_modules') });
+  symlinkSync(website, join(copy, 'link'));
+  const run = () => spawnSync(process.execPath, [join(copy, 'link', 'build.mjs')], { encoding: 'utf8' });
+  assert.equal(run().status, 0);
+  assert.equal(readFileSync(join(copy, 'docs', 'index.html'), 'utf8'), page);
+  rmSync(join(copy, 'docs'), { recursive: true });
+  appendFileSync(join(website, 'src', 'app.js'), 'const = 1;\n');
+  assert.notEqual(run().status, 0);
+  assert.ok(!existsSync(join(copy, 'docs')), 'a broken page is never written');
+});
+
 const policy = page.match(/Content-Security-Policy" content="([^"]+)"/)[1];
 
 test('the policy holds the fingerprints of exactly this script and style', () => {
@@ -244,12 +333,14 @@ test('the policy holds the fingerprints of exactly this script and style', () =>
   assert.ok(policy.includes(`style-src ${fingerprint(style)};`));
 });
 
-test('the policy has no holes', () => {
-  assert.match(policy, /^default-src 'none';/);
-  assert.doesNotMatch(policy, /unsafe|\*|https?:|blob:|strict-dynamic|nonce/);
-  for (const line of ["connect-src 'none'", "img-src 'none'", "base-uri 'none'", "form-action 'none'", "require-trusted-types-for 'script'", "trusted-types 'none'"]) {
-    assert.ok(policy.split('; ').includes(line), line);
-  }
+test('the policy is exactly this, and linked sites learn nothing about a visit', () => {
+  assert.deepEqual(policy.replace(/sha256-[\w+/=]+/g, 'FINGERPRINT').split('; '), [
+    "default-src 'none'", "script-src 'self' 'FINGERPRINT'", "style-src 'FINGERPRINT'", 'font-src data:', "img-src 'none'", "connect-src 'none'",
+    "base-uri 'none'", "form-action 'none'", "require-trusted-types-for 'script'", "trusted-types 'none'",
+  ]);
+  assert.ok(page.includes('<meta name="referrer" content="no-referrer">'));
+  // Without this, Firefox looks up the address of every linked site when the page opens over http.
+  assert.ok(page.includes('<meta http-equiv="x-dns-prefetch-control" content="off">'));
 });
 
 test('every link stays on the page or goes to a listed site', () => {

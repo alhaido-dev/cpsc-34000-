@@ -5,10 +5,16 @@
 
 // ---------------------------------------------------------------------------
 // Input size. CVE-2022-25883 (semver): one long, crafted string kept a program
-// busy until it hung. Everything a visitor types is cut to a fixed length first.
+// busy until it hung. Text that is only shown or searched is cut to a fixed length.
+// Text that is checked is refused when it is too long, because the part cut off
+// could change the answer: a shortened link can lead to another site.
 // ---------------------------------------------------------------------------
 export function clip(text, max) {
   return typeof text === 'string' ? text.slice(0, max) : '';
+}
+
+export function fits(text, max) {
+  return typeof text === 'string' && text.length <= max;
 }
 
 // ---------------------------------------------------------------------------
@@ -32,9 +38,10 @@ export const HOSTS = new Set([
 ]);
 
 export function safeLink(text) {
+  if (!fits(text, 2000)) return null;
   let url;
   try {
-    url = new URL(clip(text, 2000));
+    url = new URL(text);
   } catch {
     return null;
   }
@@ -49,13 +56,13 @@ export function safeLink(text) {
 // Elements are made one at a time from short lists of allowed tags and
 // attributes, and strings are always added as plain text.
 // ---------------------------------------------------------------------------
-const TAGS = new Set([
+export const TAGS = new Set([
   'a', 'button', 'code', 'dd', 'details', 'div', 'dt', 'fieldset', 'h3', 'h4', 'i', 'input',
   'label', 'legend', 'li', 'mark', 'optgroup', 'option', 'p', 'pre', 'small', 'span', 'strong',
   'summary',
 ]);
-const DRAWING_TAGS = new Set(['g', 'line', 'path', 'polygon', 'rect', 'text', 'title']);
-const ATTRIBUTES = new Set([
+export const DRAWING_TAGS = new Set(['g', 'line', 'path', 'polygon', 'rect', 'text', 'title']);
+export const ATTRIBUTES = new Set([
   'class', 'd', 'for', 'height', 'id', 'label', 'name', 'open', 'points', 'role', 'rx', 'type',
   'value', 'width', 'x', 'x1', 'x2', 'y', 'y1', 'y2',
 ]);
@@ -70,7 +77,7 @@ export function draw(tag, attributes, ...children) {
   return fill(document.createElementNS('http://www.w3.org/2000/svg', tag), attributes, children);
 }
 
-function fill(node, attributes, children) {
+export function fill(node, attributes, children) {
   for (const [name, value] of Object.entries(attributes ?? {})) {
     if (name === 'href') {
       const link = value.startsWith('#') ? value : safeLink(value);
@@ -92,20 +99,24 @@ function fill(node, attributes, children) {
 // text read differently from what a computer saw. This splits text into plain
 // strings and { hidden: 'U+202E' } markers, so the page can label each one.
 // ---------------------------------------------------------------------------
+// Unicode's own list of characters that are not drawn, then control codes and a few blanks.
 const HIDDEN =
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\u{e0000}-\u{e007f}]/u;
+  /^[\p{Default_Ignorable_Code_Point}\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\u2800\ufff9-\ufffc\u{1d159}]$/u;
+// Many emoji hold one or two of them as part of the picture, so an emoji is read as one piece.
+const PIECES =
+  /[0-9#*]\ufe0f\u20e3|\p{Extended_Pictographic}[\ufe0e\ufe0f\p{Emoji_Modifier}]?(?:\u200d\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]?)*|[^]/gu;
 
 export function reveal(text) {
   const parts = [];
   let plain = '';
-  for (const character of text) {
-    if (!HIDDEN.test(character)) {
-      plain += character;
+  for (const piece of text.match(PIECES) ?? []) {
+    if (!HIDDEN.test(piece)) {
+      plain += piece;
       continue;
     }
     if (plain) parts.push(plain);
     plain = '';
-    const code = character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    const code = piece.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
     parts.push({ hidden: `U+${code}` });
   }
   if (plain) parts.push(plain);
@@ -121,12 +132,13 @@ export function reveal(text) {
 export function makeLibrary(cves) {
   const simple = (text) => text.toLowerCase().replaceAll('’', "'");
   const byId = new Map(cves.map((cve) => [cve.id, cve]));
+  const status = (cve) => (cve.ransomware ? 'exploited used by ransomware' : cve.exploited ? 'exploited' : '');
   const wordsIn = new Map(
-    cves.map((cve) => [cve.id, simple([cve.id, cve.name, cve.kind, cve.cwe, cve.what, cve.lesson].join(' '))]),
+    cves.map((cve) => [cve.id, simple([cve.id, cve.name, cve.kind, cve.cwe, cve.what, cve.lesson, status(cve)].join(' '))]),
   );
 
   function find(text) {
-    const id = clip(text, 20).trim().toUpperCase();
+    const id = fits(text, 20) ? text.trim().toUpperCase() : '';
     return /^CVE-\d{4}-\d{4,9}$/.test(id) ? (byId.get(id) ?? null) : null;
   }
 

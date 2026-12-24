@@ -5,9 +5,10 @@
 // It uses only what comes with Node.js. There are no packages to install, so there are
 // none to poison (CVE-2026-45321, TanStack).
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const SOURCE = join(here, 'src');
@@ -57,17 +58,22 @@ export function build() {
   const { catalog, cves } = data;
   const script = joinScripts(data);
   const style = `\n${read('style.css').replace('{{font}}', readFileSync(join(SOURCE, 'geist.woff2')).toString('base64'))}`;
+  new Script(script); // stops the build on a syntax error, or a name used by two files. It runs nothing.
   if (/<\/script|<!--/i.test(script)) throw new Error('The script contains text that would end its own tag.');
   if (/<\/style|<!--/i.test(style)) throw new Error('The style contains text that would end its own tag.');
 
+  const dates = cves.map((cve) => cve.date).sort();
   const raw = new Map([['script', script], ['style', style]]);
   const text = new Map(Object.entries({
     policy: makePolicy(script, style),
     count: cves.length,
     onScale: cves.filter((cve) => cve.version.startsWith('3')).length,
+    oldest: dates[0].slice(0, 4),
+    newest: longDate(dates.at(-1)).replace(/ \d+,/, ''),
     records: number(catalog.records),
     listed: number(catalog.listed),
     ransomware: number(catalog.ransomware),
+    oneInRansom: Math.round(catalog.listed / catalog.ransomware),
     oneIn: Math.round(catalog.records / catalog.listed),
     topShare: number(catalog.topShare),
     topPercent: Math.round((catalog.topShare / catalog.listed) * 100),
@@ -82,7 +88,7 @@ export function build() {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const page = build();
   mkdirSync(dirname(OUTPUT), { recursive: true });
   writeFileSync(OUTPUT, page);

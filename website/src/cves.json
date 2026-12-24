@@ -106,7 +106,7 @@
    "ransomware": true,
    "attack": null,
    "what": "On May 11, 2026, attackers published 84 poisoned versions of 42 TanStack packages in about six minutes. Installing one could send a developer’s cloud keys, GitHub tokens and SSH keys to them.",
-   "lesson": "Every package is code you choose to run. Use few, lock their versions and wait before taking new ones."
+   "lesson": "Every package is code you choose to run. Use few, lock their versions, and wait a few days before taking a new one unless it fixes a security flaw."
   },
   {
    "id": "CVE-2026-34621",
@@ -169,8 +169,8 @@
    "exploited": "2026-12-16",
    "ransomware": false,
    "attack": "exfiltrate",
-   "what": "A crafted link could redirect Grafana to an attacker’s site and load a plugin that ran in the victim’s browser. Grafana’s default content policy blocks the script.",
-   "lesson": "A strict content policy can stop a flaw nobody has found yet."
+   "what": "A crafted link could redirect Grafana to an attacker’s site and load a plugin that ran in the victim’s browser. Grafana has a content policy that blocks the script, but it is off until the owner turns it on.",
+   "lesson": "A strict content policy can stop a flaw nobody has found yet. Check that yours is switched on."
   },
   {
    "id": "CVE-2025-29927",
@@ -288,7 +288,7 @@
   {
    "id": "CVE-2023-4966",
    "name": "Citrix Bleed",
-   "kind": "Memory leak",
+   "kind": "Exposed memory",
    "cwe": "CWE-119",
    "date": "2023-10-10",
    "score": 9.4,
@@ -362,7 +362,7 @@
    "exploited": null,
    "ransomware": false,
    "attack": "freeze",
-   "what": "One crafted version number could keep this widely used npm package matching text for so long that the program hung.",
+   "what": "One crafted version range could keep this widely used npm package matching text for so long that the program hung.",
    "lesson": "Limit input length, and avoid patterns that can backtrack without end."
   },
   {
@@ -458,7 +458,7 @@
    "exploited": "2021-11-03",
    "ransomware": true,
    "attack": null,
-   "what": "A change in Apache 2.4.49 let anyone step outside the website’s folder with a disguised ../ and read other files on the server.",
+   "what": "A change in Apache 2.4.49 let a disguised ../ step outside the website’s folder. Anyone could then read other files, unless the server denied access by default.",
    "lesson": "Deny access by default, and keep private files off public servers."
   },
   {
@@ -560,7 +560,7 @@
   {
    "id": "CVE-2014-0160",
    "name": "Heartbleed",
-   "kind": "Memory leak",
+   "kind": "Exposed memory",
    "cwe": "CWE-125",
    "date": "2014-04-07",
    "score": 7.5,

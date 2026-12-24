@@ -1,0 +1,4 @@
+# The page's fingerprints depend on every byte, so Git must not change its line endings.
+website/** text=auto eol=lf
+docs/** text=auto eol=lf
+*.woff2 binary

@@ -11,6 +11,7 @@
 <meta name="claude:search" content="Teaches cybersecurity through {{count}} real, documented vulnerabilities, from Heartbleed and Log4Shell to React2Shell. Visitors move a pointer along a severity scale, search plain-language explanations, run ten safe attacks on the page itself, and follow checklists for people, web developers and small organizations, including what to do after being hacked. Looks like an aluminium measuring instrument with black bands and an orange pointer. Also: cybersecurity website, CVE library, CVSS calculator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="x-dns-prefetch-control" content="off">
 <style>{{style}}</style>
 </head>
 <body>
@@ -99,12 +100,13 @@
 
 <section id="exploited">
   <div class="wrap">
-    <h2>About 1 in {{oneIn}} known flaws has been seen in real attacks. Fix those first.</h2>
+    <h2>About 1 in {{oneIn}} known flaws is on the US list of exploited ones. Fix those first.</h2>
     <div class="share">
       <div id="dots" role="img" aria-label="{{oneIn}} dots, one of them orange"></div>
       <div class="prose">
-        <p>The CVE Program has published {{records}} records, counting withdrawn ones. The US cybersecurity agency, CISA, lists the ones attackers are known to use: {{listed}} so far. Ransomware gangs have used {{ransomware}} of those, about 1 in 5.</p>
+        <p>The CVE Program has published {{records}} records, counting withdrawn ones. The US cybersecurity agency, CISA, lists flaws that attackers are known to use and that have a clear fix: {{listed}} so far. Ransomware gangs have used {{ransomware}} of those, about 1 in {{oneInRansom}}.</p>
         <p>The score says how bad a flaw could be. The list says what attackers are doing. The jQuery flaw scored only 6.9 and is on the list. The xz backdoor scored 10.0 and is not: it was caught before it reached most systems.</p>
+        <p>Attackers use flaws outside the list too. A 2024 study by Cyentia and FIRST saw attack activity on about 6% of all published flaws, so keep patching the rest.</p>
       </div>
     </div>
     <h3 class="big">Ten kinds of mistake cause nearly half of them</h3>
@@ -116,7 +118,7 @@
 <section id="library">
   <div class="wrap">
     <h2>The {{count}} flaws in plain words</h2>
-    <p class="prose">What happened, and what to learn from it. The oldest is from 2008 and the newest from November 2026.</p>
+    <p class="prose">What happened, and what to learn from it. The oldest is from {{oldest}} and the newest from {{newest}}.</p>
     <div class="filters" role="search">
       <div class="grow"><label for="query">Search</label><input id="query" type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder="ransomware, password, CVE-2014-0160"></div>
       <div><label for="show">Show</label><select id="show">
@@ -158,11 +160,11 @@
         <h3 class="big">If you build websites</h3>
         <ul class="checks">
           <li><input type="checkbox" id="web-text"><label for="web-text"><strong>Add outside text as text</strong> Use textContent, never innerHTML. jQuery and DOMPurify both show how parsing HTML goes wrong.</label></li>
-          <li><input type="checkbox" id="web-policy"><label for="web-policy"><strong>Send a strict content policy</strong> Add Trusted Types to it. Grafana’s default policy blocked the script in its own flaw.</label></li>
+          <li><input type="checkbox" id="web-policy"><label for="web-policy"><strong>Send a strict content policy</strong> Add Trusted Types to it, and check that it is on. Grafana’s policy would have blocked its script flaw, but it is off until someone turns it on.</label></li>
           <li><input type="checkbox" id="web-permission"><label for="web-permission"><strong>Check permission next to the data</strong> Next.js apps that checked only in middleware could be passed with one header.</label></li>
           <li><input type="checkbox" id="web-queries"><label for="web-queries"><strong>Use parameterized queries</strong> MOVEit let outside text into its database commands.</label></li>
           <li><input type="checkbox" id="web-fields"><label for="web-fields"><strong>Pick the fields you expect from JSON</strong> Ignore the rest, above all __proto__ and constructor, as lodash and React2Shell showed.</label></li>
-          <li><input type="checkbox" id="web-packages"><label for="web-packages"><strong>Use few packages, and lock them</strong> Wait some days before taking a new version, so a poisoned one like TanStack’s can be spotted first.</label></li>
+          <li><input type="checkbox" id="web-packages"><label for="web-packages"><strong>Use few packages, and lock them</strong> Wait a few days before taking a new version, so a poisoned one like TanStack’s can be spotted first. Take security fixes at once.</label></li>
           <li><input type="checkbox" id="web-secrets"><label for="web-secrets"><strong>Plan for stolen secrets</strong> Be able to replace every key quickly. Keys stolen through CosmicSting kept working after shops had patched.</label></li>
           <li><input type="checkbox" id="web-tests"><label for="web-tests"><strong>Turn every fix into a test</strong> OpenSSH lost a 2006 fix in a later change, and the flaw came back as regreSSHion.</label></li>
         </ul>
@@ -173,7 +175,7 @@
           <li><input type="checkbox" id="org-list"><label for="org-list"><strong>List every device, app and supplier</strong> Equifax missed one system, and lost data on about 147 million people.</label></li>
           <li><input type="checkbox" id="org-patch"><label for="org-patch"><strong>Patch exploited flaws first</strong> Follow CISA’s list. Since June 2026, US federal agencies get <a href="https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk" rel="noopener noreferrer">three days for the worst cases</a>.</label></li>
           <li><input type="checkbox" id="org-login"><label for="org-login"><strong>Require strong two-step login</strong> Start with email, remote access and administrators.</label></li>
-          <li><input type="checkbox" id="org-admin"><label for="org-admin"><strong>Take admin pages off the internet</strong> Attackers reached ScreenConnect servers and Citrix gateways straight from outside.</label></li>
+          <li><input type="checkbox" id="org-admin"><label for="org-admin"><strong>Take admin pages off the internet</strong> Anyone who could reach ScreenConnect’s setup page could make themselves an administrator.</label></li>
           <li><input type="checkbox" id="org-unused"><label for="org-unused"><strong>Switch off what you don’t use</strong> PrintNightmare worked on servers that had no reason to print.</label></li>
           <li><input type="checkbox" id="org-restore"><label for="org-restore"><strong>Test your backups</strong> Restore something every month, and keep one copy offline.</label></li>
           <li><input type="checkbox" id="org-keys"><label for="org-keys"><strong>After a break-in, end sessions and replace keys</strong> Citrix Bleed and ToolShell let attackers return after the patch.</label></li>
@@ -201,7 +203,7 @@
       <div>
         <h3 class="big">Your files are locked</h3>
         <ol>
-          <li>Disconnect the device from Wi-Fi and cables. Switch it off only if you can’t disconnect it.</li>
+          <li>Disconnect the device from Wi-Fi and unplug its network cable. If you can’t, switch it off.</li>
           <li>Photograph the ransom note.</li>
           <li>Don’t rush to pay. It guarantees nothing, and the FBI and CISA advise against it.</li>
           <li>Look for a free unlocking tool at <a href="https://www.nomoreransom.org/" rel="noopener noreferrer">No More Ransom</a>.</li>
@@ -224,7 +226,7 @@
       <div><dt>United States</dt><dd><a href="https://www.ic3.gov/" rel="noopener noreferrer">FBI Internet Crime Complaint Center</a> and <a href="https://www.identitytheft.gov/" rel="noopener noreferrer">IdentityTheft.gov</a></dd></div>
       <div><dt>United Kingdom</dt><dd><a href="https://www.reportfraud.police.uk/" rel="noopener noreferrer">Report Fraud</a> or <span>0300 123 2040</span>. In Scotland, call 101.</dd></div>
       <div><dt>Canada</dt><dd><a href="https://antifraudcentre-centreantifraude.ca/report-signalez-eng.htm" rel="noopener noreferrer">Canadian Anti-Fraud Centre</a> or <span>1-888-495-8501</span></dd></div>
-      <div><dt>Australia</dt><dd><a href="https://www.cyber.gov.au/report-and-recover/where-get-help" rel="noopener noreferrer">Australian Cyber Security Centre</a> or <span>1300 292 371</span></dd></div>
+      <div><dt>Australia</dt><dd><a href="https://www.cyber.gov.au/report" rel="noopener noreferrer">Australian Cyber Security Centre</a> or <span>1300 292 371</span></dd></div>
       <div><dt>Anywhere else</dt><dd>Your local police</dd></div>
     </dl>
   </div>
@@ -233,7 +235,7 @@
 <section id="secured" class="black">
   <div class="wrap">
     <h2>What protects this page, and what can’t</h2>
-    <p class="prose">These are the rules your browser is enforcing right now, read from the page itself. The attacks above are also run as automated tests before each release.</p>
+    <p class="prose">These are the rules this page gives your browser, read from the page itself. The attacks above show whether they held just now. Older versions of Safari and Firefox skip the last two.</p>
     <dl id="policy"></dl>
     <div class="pair">
       <div>
@@ -249,7 +251,8 @@
         <ul>
           <li>Protect a device that is already infected, or stop a browser extension you installed.</li>
           <li>Control its host, which sets its own security headers and can add its own code.</li>
-          <li>Close every route out. A script that somehow got in could still send you to another address.</li>
+          <li>Contain every break-in. Its rules keep HTML that somehow got in from running code, but not from covering the page, opening another address or downloading a file.</li>
+          <li>Close every route out. Code that somehow got in could still reach a server, for example over WebRTC, the connection browsers use for video calls.</li>
           <li>Stand in for a shop’s or bank’s defenses. Those also need server checks, monitoring and testing by outsiders.</li>
         </ul>
       </div>
@@ -261,7 +264,7 @@
 
 <footer class="black">
   <div class="wrap">
-    <p>Data read on {{read}} from the <a href="https://www.cve.org/" rel="noopener noreferrer">CVE Program</a> and version {{catalogVersion}} of <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer">CISA’s exploited list</a>. Scores follow <a href="https://www.first.org/cvss/v3-1/specification-document" rel="noopener noreferrer">CVSS by FIRST</a>. Password advice follows <a href="https://pages.nist.gov/800-63-4/sp800-63b.html" rel="noopener noreferrer">NIST SP 800-63B-4</a>.</p>
+    <p>Data read on {{read}} from the <a href="https://www.cve.org/" rel="noopener noreferrer">CVE Program</a> and version {{catalogVersion}} of <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer">CISA’s exploited list</a>. Scores follow <a href="https://www.first.org/cvss/v3.1/specification-document" rel="noopener noreferrer">CVSS by FIRST</a>. Password advice follows <a href="https://pages.nist.gov/800-63-4/sp800-63b.html" rel="noopener noreferrer">NIST SP 800-63B-4</a>.</p>
     <p>This is an independent guide. None of these organizations made or endorsed it.</p>
   </div>
 </footer>

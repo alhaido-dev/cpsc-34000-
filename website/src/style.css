@@ -43,7 +43,7 @@
 /* Base ------------------------------------------------------------------- */
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--nav); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--ground);
@@ -51,7 +51,7 @@ body {
   font: 400 17px/1.55 Geist, system-ui, sans-serif;
   overflow-wrap: break-word;
 }
-section { padding-block: clamp(56px, 8vw, 104px); color: var(--ink); scroll-margin-top: var(--nav); }
+section { padding-block: clamp(56px, 8vw, 104px); color: var(--ink); }
 .wrap { max-width: 1240px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
 
 h1, h2, h3, h4, p, ol, ul, dl, dd, pre, fieldset, legend { margin: 0; padding: 0; }
@@ -69,6 +69,7 @@ h2 + .prose { margin-top: 12px; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 3px; }
+a, button, input, select, textarea, summary { scroll-margin-block: 8px; }
 
 label { font-size: 15px; }
 button, select, input, textarea { font: inherit; color: inherit; border-radius: 4px; }
@@ -161,6 +162,9 @@ mark { background: var(--hot); color: #000; border-radius: 2px; padding: 0 3px; 
 #ruler .lit { fill: var(--hot); }
 #ruler .shade { fill: #cf3f00; }
 #ruler + .wrap > .caption { margin-top: 14px; }
+/* Room for the scale above whatever has the keyboard focus. */
+#metrics input, .vector :is(input, button) { scroll-margin-top: 124px; }
+@media (max-height: 420px) { #ruler { position: static; } }
 
 .split { display: grid; gap: 12px 48px; margin-top: clamp(44px, 6vw, 72px); }
 .split p { max-width: 34em; }
@@ -187,7 +191,7 @@ mark { background: var(--hot); color: #000; border-radius: 2px; padding: 0 3px; 
 #stopped { font-size: clamp(48px, 8vw, 96px); font-weight: 500; line-height: 1; letter-spacing: -0.04em; color: var(--hot); font-variant-numeric: tabular-nums; }
 #attack .split { margin-top: 24px; color: var(--soft); }
 #attacks { list-style: none; margin-top: 40px; }
-#attacks > li { display: grid; gap: 14px 48px; padding-block: 26px; border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+#attacks > li { display: grid; gap: 14px 48px; padding-block: 26px; border-top: 1px solid var(--line); }
 .tried h3 { font-size: 20px; }
 .tried p { color: var(--soft); max-width: 36em; margin-top: 4px; }
 .payload { margin-top: 12px; padding: 10px 12px; background: var(--well); border-radius: 4px; }
@@ -229,7 +233,7 @@ summary { cursor: pointer; }
 .filters label { display: block; margin-bottom: 4px; }
 #found { color: var(--soft); font-size: 15px; }
 #flaws { margin-top: 20px; border-bottom: 1px solid var(--line); }
-.flaw { border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+.flaw { border-top: 1px solid var(--line); scroll-margin-top: 8px; }
 .flaw summary { display: grid; grid-template-columns: 60px 1fr 20px; gap: 0 12px; align-items: baseline; padding-block: 12px; list-style: none; font-size: 15px; }
 .flaw summary::-webkit-details-marker { display: none; }
 .flaw summary::after { content: ""; width: 8px; height: 8px; border: solid var(--ink); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); grid-column: 3; grid-row: 1; justify-self: center; }
@@ -362,4 +366,30 @@ footer p { max-width: 62em; }
 @media (forced-colors: active) {
   .choices input:checked + span { outline: 2px solid; }
   #dots i, .bar { forced-color-adjust: none; }
+}
+@media print {
+  #ruler, #ruler + .wrap > .caption { display: none; }
+  input[type="checkbox"], .choices span, .bar, #dots i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Browsers from before 2024 do not know light-dark(). They always get the light colors. */
+@supports not (color: light-dark(#000, #fff)) {
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --ground: #e9eaec;
+    --plate: #f8f8f9;
+    --well: #d9dbde;
+    --ink: #0e0f11;
+    --soft: #50545b;
+    --line: #bcbfc5;
+  }
+  #ruler .steel { fill: #d3d5d9; }
+  #ruler .steelLow { fill: #c6c9ce; }
+  #ruler .cast { fill: #d8dadd; }
+  #ruler .glint { stroke: #fff; }
+  #ruler .zone { fill: #3a3d43; }
+  #ruler .low { fill: #a9adb4; }
+  #ruler .medium { fill: #80858d; }
+  #ruler .high { fill: #4d5158; }
+  #dots i { background: #a4a8af; }
 }

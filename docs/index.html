@@ -6,11 +6,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-V6erzYSpIuN4tERGRJUAJDmApgBnpgTsjvrJ/eJyx9I='; style-src 'sha256-SU9fzrKv0z5MxMKXqwo7wDuF4PxbMCMWfUFCeCg2VWE='; font-src data:; img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0mW/4Tias/CTNpzrbQYtfUminI1Vc08PtC8V7hIy2Bg='; style-src 'sha256-iMU0A62BpxyaxoqwkYeRXtF3fT3Ow95bb4pwDJZ0S5w='; font-src data:; img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <title>CVE field guide</title>
 <meta name="claude:search" content="Teaches cybersecurity through 33 real, documented vulnerabilities, from Heartbleed and Log4Shell to React2Shell. Visitors move a pointer along a severity scale, search plain-language explanations, run ten safe attacks on the page itself, and follow checklists for people, web developers and small organizations, including what to do after being hacked. Looks like an aluminium measuring instrument with black bands and an orange pointer. Also: cybersecurity website, CVE library, CVSS calculator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="x-dns-prefetch-control" content="off">
 <style>
 /* style.css: brushed aluminium, two black bands and one orange pointer. */
 @font-face {
@@ -57,7 +58,7 @@
 /* Base ------------------------------------------------------------------- */
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--nav); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--ground);
@@ -65,7 +66,7 @@ body {
   font: 400 17px/1.55 Geist, system-ui, sans-serif;
   overflow-wrap: break-word;
 }
-section { padding-block: clamp(56px, 8vw, 104px); color: var(--ink); scroll-margin-top: var(--nav); }
+section { padding-block: clamp(56px, 8vw, 104px); color: var(--ink); }
 .wrap { max-width: 1240px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
 
 h1, h2, h3, h4, p, ol, ul, dl, dd, pre, fieldset, legend { margin: 0; padding: 0; }
@@ -83,6 +84,7 @@ h2 + .prose { margin-top: 12px; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 3px; }
+a, button, input, select, textarea, summary { scroll-margin-block: 8px; }
 
 label { font-size: 15px; }
 button, select, input, textarea { font: inherit; color: inherit; border-radius: 4px; }
@@ -175,6 +177,9 @@ mark { background: var(--hot); color: #000; border-radius: 2px; padding: 0 3px; 
 #ruler .lit { fill: var(--hot); }
 #ruler .shade { fill: #cf3f00; }
 #ruler + .wrap > .caption { margin-top: 14px; }
+/* Room for the scale above whatever has the keyboard focus. */
+#metrics input, .vector :is(input, button) { scroll-margin-top: 124px; }
+@media (max-height: 420px) { #ruler { position: static; } }
 
 .split { display: grid; gap: 12px 48px; margin-top: clamp(44px, 6vw, 72px); }
 .split p { max-width: 34em; }
@@ -201,7 +206,7 @@ mark { background: var(--hot); color: #000; border-radius: 2px; padding: 0 3px; 
 #stopped { font-size: clamp(48px, 8vw, 96px); font-weight: 500; line-height: 1; letter-spacing: -0.04em; color: var(--hot); font-variant-numeric: tabular-nums; }
 #attack .split { margin-top: 24px; color: var(--soft); }
 #attacks { list-style: none; margin-top: 40px; }
-#attacks > li { display: grid; gap: 14px 48px; padding-block: 26px; border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+#attacks > li { display: grid; gap: 14px 48px; padding-block: 26px; border-top: 1px solid var(--line); }
 .tried h3 { font-size: 20px; }
 .tried p { color: var(--soft); max-width: 36em; margin-top: 4px; }
 .payload { margin-top: 12px; padding: 10px 12px; background: var(--well); border-radius: 4px; }
@@ -243,7 +248,7 @@ summary { cursor: pointer; }
 .filters label { display: block; margin-bottom: 4px; }
 #found { color: var(--soft); font-size: 15px; }
 #flaws { margin-top: 20px; border-bottom: 1px solid var(--line); }
-.flaw { border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+.flaw { border-top: 1px solid var(--line); scroll-margin-top: 8px; }
 .flaw summary { display: grid; grid-template-columns: 60px 1fr 20px; gap: 0 12px; align-items: baseline; padding-block: 12px; list-style: none; font-size: 15px; }
 .flaw summary::-webkit-details-marker { display: none; }
 .flaw summary::after { content: ""; width: 8px; height: 8px; border: solid var(--ink); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); grid-column: 3; grid-row: 1; justify-self: center; }
@@ -377,6 +382,32 @@ footer p { max-width: 62em; }
   .choices input:checked + span { outline: 2px solid; }
   #dots i, .bar { forced-color-adjust: none; }
 }
+@media print {
+  #ruler, #ruler + .wrap > .caption { display: none; }
+  input[type="checkbox"], .choices span, .bar, #dots i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Browsers from before 2024 do not know light-dark(). They always get the light colors. */
+@supports not (color: light-dark(#000, #fff)) {
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --ground: #e9eaec;
+    --plate: #f8f8f9;
+    --well: #d9dbde;
+    --ink: #0e0f11;
+    --soft: #50545b;
+    --line: #bcbfc5;
+  }
+  #ruler .steel { fill: #d3d5d9; }
+  #ruler .steelLow { fill: #c6c9ce; }
+  #ruler .cast { fill: #d8dadd; }
+  #ruler .glint { stroke: #fff; }
+  #ruler .zone { fill: #3a3d43; }
+  #ruler .low { fill: #a9adb4; }
+  #ruler .medium { fill: #80858d; }
+  #ruler .high { fill: #4d5158; }
+  #dots i { background: #a4a8af; }
+}
 </style>
 </head>
 <body>
@@ -465,12 +496,13 @@ footer p { max-width: 62em; }
 
 <section id="exploited">
   <div class="wrap">
-    <h2>About 1 in 243 known flaws has been seen in real attacks. Fix those first.</h2>
+    <h2>About 1 in 243 known flaws is on the US list of exploited ones. Fix those first.</h2>
     <div class="share">
       <div id="dots" role="img" aria-label="243 dots, one of them orange"></div>
       <div class="prose">
-        <p>The CVE Program has published 453,554 records, counting withdrawn ones. The US cybersecurity agency, CISA, lists the ones attackers are known to use: 1,867 so far. Ransomware gangs have used 366 of those, about 1 in 5.</p>
+        <p>The CVE Program has published 453,554 records, counting withdrawn ones. The US cybersecurity agency, CISA, lists flaws that attackers are known to use and that have a clear fix: 1,867 so far. Ransomware gangs have used 366 of those, about 1 in 5.</p>
         <p>The score says how bad a flaw could be. The list says what attackers are doing. The jQuery flaw scored only 6.9 and is on the list. The xz backdoor scored 10.0 and is not: it was caught before it reached most systems.</p>
+        <p>Attackers use flaws outside the list too. A 2024 study by Cyentia and FIRST saw attack activity on about 6% of all published flaws, so keep patching the rest.</p>
       </div>
     </div>
     <h3 class="big">Ten kinds of mistake cause nearly half of them</h3>
@@ -524,11 +556,11 @@ footer p { max-width: 62em; }
         <h3 class="big">If you build websites</h3>
         <ul class="checks">
           <li><input type="checkbox" id="web-text"><label for="web-text"><strong>Add outside text as text</strong> Use textContent, never innerHTML. jQuery and DOMPurify both show how parsing HTML goes wrong.</label></li>
-          <li><input type="checkbox" id="web-policy"><label for="web-policy"><strong>Send a strict content policy</strong> Add Trusted Types to it. Grafana’s default policy blocked the script in its own flaw.</label></li>
+          <li><input type="checkbox" id="web-policy"><label for="web-policy"><strong>Send a strict content policy</strong> Add Trusted Types to it, and check that it is on. Grafana’s policy would have blocked its script flaw, but it is off until someone turns it on.</label></li>
           <li><input type="checkbox" id="web-permission"><label for="web-permission"><strong>Check permission next to the data</strong> Next.js apps that checked only in middleware could be passed with one header.</label></li>
           <li><input type="checkbox" id="web-queries"><label for="web-queries"><strong>Use parameterized queries</strong> MOVEit let outside text into its database commands.</label></li>
           <li><input type="checkbox" id="web-fields"><label for="web-fields"><strong>Pick the fields you expect from JSON</strong> Ignore the rest, above all __proto__ and constructor, as lodash and React2Shell showed.</label></li>
-          <li><input type="checkbox" id="web-packages"><label for="web-packages"><strong>Use few packages, and lock them</strong> Wait some days before taking a new version, so a poisoned one like TanStack’s can be spotted first.</label></li>
+          <li><input type="checkbox" id="web-packages"><label for="web-packages"><strong>Use few packages, and lock them</strong> Wait a few days before taking a new version, so a poisoned one like TanStack’s can be spotted first. Take security fixes at once.</label></li>
           <li><input type="checkbox" id="web-secrets"><label for="web-secrets"><strong>Plan for stolen secrets</strong> Be able to replace every key quickly. Keys stolen through CosmicSting kept working after shops had patched.</label></li>
           <li><input type="checkbox" id="web-tests"><label for="web-tests"><strong>Turn every fix into a test</strong> OpenSSH lost a 2006 fix in a later change, and the flaw came back as regreSSHion.</label></li>
         </ul>
@@ -539,7 +571,7 @@ footer p { max-width: 62em; }
           <li><input type="checkbox" id="org-list"><label for="org-list"><strong>List every device, app and supplier</strong> Equifax missed one system, and lost data on about 147 million people.</label></li>
           <li><input type="checkbox" id="org-patch"><label for="org-patch"><strong>Patch exploited flaws first</strong> Follow CISA’s list. Since June 2026, US federal agencies get <a href="https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk" rel="noopener noreferrer">three days for the worst cases</a>.</label></li>
           <li><input type="checkbox" id="org-login"><label for="org-login"><strong>Require strong two-step login</strong> Start with email, remote access and administrators.</label></li>
-          <li><input type="checkbox" id="org-admin"><label for="org-admin"><strong>Take admin pages off the internet</strong> Attackers reached ScreenConnect servers and Citrix gateways straight from outside.</label></li>
+          <li><input type="checkbox" id="org-admin"><label for="org-admin"><strong>Take admin pages off the internet</strong> Anyone who could reach ScreenConnect’s setup page could make themselves an administrator.</label></li>
           <li><input type="checkbox" id="org-unused"><label for="org-unused"><strong>Switch off what you don’t use</strong> PrintNightmare worked on servers that had no reason to print.</label></li>
           <li><input type="checkbox" id="org-restore"><label for="org-restore"><strong>Test your backups</strong> Restore something every month, and keep one copy offline.</label></li>
           <li><input type="checkbox" id="org-keys"><label for="org-keys"><strong>After a break-in, end sessions and replace keys</strong> Citrix Bleed and ToolShell let attackers return after the patch.</label></li>
@@ -567,7 +599,7 @@ footer p { max-width: 62em; }
       <div>
         <h3 class="big">Your files are locked</h3>
         <ol>
-          <li>Disconnect the device from Wi-Fi and cables. Switch it off only if you can’t disconnect it.</li>
+          <li>Disconnect the device from Wi-Fi and unplug its network cable. If you can’t, switch it off.</li>
           <li>Photograph the ransom note.</li>
           <li>Don’t rush to pay. It guarantees nothing, and the FBI and CISA advise against it.</li>
           <li>Look for a free unlocking tool at <a href="https://www.nomoreransom.org/" rel="noopener noreferrer">No More Ransom</a>.</li>
@@ -590,7 +622,7 @@ footer p { max-width: 62em; }
       <div><dt>United States</dt><dd><a href="https://www.ic3.gov/" rel="noopener noreferrer">FBI Internet Crime Complaint Center</a> and <a href="https://www.identitytheft.gov/" rel="noopener noreferrer">IdentityTheft.gov</a></dd></div>
       <div><dt>United Kingdom</dt><dd><a href="https://www.reportfraud.police.uk/" rel="noopener noreferrer">Report Fraud</a> or <span>0300 123 2040</span>. In Scotland, call 101.</dd></div>
       <div><dt>Canada</dt><dd><a href="https://antifraudcentre-centreantifraude.ca/report-signalez-eng.htm" rel="noopener noreferrer">Canadian Anti-Fraud Centre</a> or <span>1-888-495-8501</span></dd></div>
-      <div><dt>Australia</dt><dd><a href="https://www.cyber.gov.au/report-and-recover/where-get-help" rel="noopener noreferrer">Australian Cyber Security Centre</a> or <span>1300 292 371</span></dd></div>
+      <div><dt>Australia</dt><dd><a href="https://www.cyber.gov.au/report" rel="noopener noreferrer">Australian Cyber Security Centre</a> or <span>1300 292 371</span></dd></div>
       <div><dt>Anywhere else</dt><dd>Your local police</dd></div>
     </dl>
   </div>
@@ -599,7 +631,7 @@ footer p { max-width: 62em; }
 <section id="secured" class="black">
   <div class="wrap">
     <h2>What protects this page, and what can’t</h2>
-    <p class="prose">These are the rules your browser is enforcing right now, read from the page itself. The attacks above are also run as automated tests before each release.</p>
+    <p class="prose">These are the rules this page gives your browser, read from the page itself. The attacks above show whether they held just now. Older versions of Safari and Firefox skip the last two.</p>
     <dl id="policy"></dl>
     <div class="pair">
       <div>
@@ -615,7 +647,8 @@ footer p { max-width: 62em; }
         <ul>
           <li>Protect a device that is already infected, or stop a browser extension you installed.</li>
           <li>Control its host, which sets its own security headers and can add its own code.</li>
-          <li>Close every route out. A script that somehow got in could still send you to another address.</li>
+          <li>Contain every break-in. Its rules keep HTML that somehow got in from running code, but not from covering the page, opening another address or downloading a file.</li>
+          <li>Close every route out. Code that somehow got in could still reach a server, for example over WebRTC, the connection browsers use for video calls.</li>
           <li>Stand in for a shop’s or bank’s defenses. Those also need server checks, monitoring and testing by outsiders.</li>
         </ul>
       </div>
@@ -627,7 +660,7 @@ footer p { max-width: 62em; }
 
 <footer class="black">
   <div class="wrap">
-    <p>Data read on December 24, 2026 from the <a href="https://www.cve.org/" rel="noopener noreferrer">CVE Program</a> and version 2026.12.23 of <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer">CISA’s exploited list</a>. Scores follow <a href="https://www.first.org/cvss/v3-1/specification-document" rel="noopener noreferrer">CVSS by FIRST</a>. Password advice follows <a href="https://pages.nist.gov/800-63-4/sp800-63b.html" rel="noopener noreferrer">NIST SP 800-63B-4</a>.</p>
+    <p>Data read on December 24, 2026 from the <a href="https://www.cve.org/" rel="noopener noreferrer">CVE Program</a> and version 2026.12.23 of <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer">CISA’s exploited list</a>. Scores follow <a href="https://www.first.org/cvss/v3.1/specification-document" rel="noopener noreferrer">CVSS by FIRST</a>. Password advice follows <a href="https://pages.nist.gov/800-63-4/sp800-63b.html" rel="noopener noreferrer">NIST SP 800-63B-4</a>.</p>
     <p>This is an independent guide. None of these organizations made or endorsed it.</p>
   </div>
 </footer>
@@ -635,7 +668,7 @@ footer p { max-width: 62em; }
 <script>
 (() => {
 'use strict';
-const DATA = {"read":"2026-12-24","catalog":{"version":"2026.12.23","listed":1867,"ransomware":366,"records":453554,"topShare":848,"top":[{"cwe":"CWE-78","label":"Input run as a system command","count":123},{"cwe":"CWE-20","label":"Input not checked","count":122},{"cwe":"CWE-787","label":"Writing outside memory bounds","count":109},{"cwe":"CWE-416","label":"Using memory after freeing it","count":96},{"cwe":"CWE-119","label":"Other memory-bounds errors","count":88},{"cwe":"CWE-22","label":"Reaching files outside a folder","count":85},{"cwe":"CWE-502","label":"Rebuilding objects from untrusted data","count":75},{"cwe":"CWE-94","label":"Input run as program code","count":75},{"cwe":"CWE-287","label":"Login check that can be fooled","count":55},{"cwe":"CWE-306","label":"No login check at all","count":46}]},"cves":[{"id":"CVE-2026-140097","name":"Vite","kind":"Code injection","cwe":"CWE-116","date":"2026-11-30","score":9.1,"version":"4.0","vector":"CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N","scoredBy":"CVE record","exploited":"2026-12-11","ransomware":false,"attack":null,"what":"Vite’s development server copied part of a request into JavaScript it generated, without escaping it. Anyone who could reach the server could read its files and run code on it.","lesson":"Escape outside text for the exact place it lands, and keep development servers off shared networks."},{"id":"CVE-2026-132224","name":"Optimizely","kind":"Supply chain","cwe":"CWE-642","date":"2026-11-18","score":7.1,"version":"4.0","vector":"CVSS:4.0/AV:N/AC:H/AT:N/PR:L/UI:N/VC:N/VI:H/VA:N/SC:H/SI:H/SA:N","scoredBy":"CVE record","exploited":"2026-11-24","ransomware":false,"attack":"outside-script","what":"A flaw in Optimizely’s sign-up flow let attackers change the script that customer websites load from its servers. Their code then ran in the browsers of people visiting those sites.","lesson":"A script loaded from another company has full power over your page."},{"id":"CVE-2026-45321","name":"TanStack packages","kind":"Supply chain","cwe":"CWE-506","date":"2026-05-12","score":9.6,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2026-05-27","ransomware":true,"attack":null,"what":"On May 11, 2026, attackers published 84 poisoned versions of 42 TanStack packages in about six minutes. Installing one could send a developer’s cloud keys, GitHub tokens and SSH keys to them.","lesson":"Every package is code you choose to run. Use few, lock their versions and wait before taking new ones."},{"id":"CVE-2026-34621","name":"Acrobat Reader","kind":"Prototype pollution","cwe":"CWE-1321","date":"2026-04-11","score":8.6,"version":"3.1","vector":"CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2026-04-13","ransomware":false,"attack":"poison","what":"A booby-trapped PDF could change the template that JavaScript objects inside Adobe Reader inherit from, then run the attacker’s code when the file was opened.","lesson":"Copy only the fields you expect. Never merge unknown ones into your own objects."},{"id":"CVE-2025-55182","name":"React2Shell","kind":"Unsafe deserialization","cwe":"CWE-502","date":"2025-12-03","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2025-12-05","ransomware":true,"attack":"builtin","what":"React Server Components followed property names chosen by the visitor, including built-in ones. One crafted request, with no login, could run code on the server.","lesson":"Never let outside input choose which property or function your code reaches."},{"id":"CVE-2025-53770","name":"ToolShell (SharePoint)","kind":"Unsafe deserialization","cwe":"CWE-502","date":"2025-07-20","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2025-07-20","ransomware":true,"attack":null,"what":"SharePoint servers rebuilt objects from data sent by strangers, which let them run code. Attackers also stole the servers’ signing keys, so they could return after the patch.","lesson":"After a break-in, replace every key and password the server held, as well as patching it."},{"id":"CVE-2025-4123","name":"Grafana","kind":"Script injection","cwe":"CWE-79","date":"2025-05-22","score":7.6,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:L/A:L","scoredBy":"CVE record","exploited":"2026-12-16","ransomware":false,"attack":"exfiltrate","what":"A crafted link could redirect Grafana to an attacker’s site and load a plugin that ran in the victim’s browser. Grafana’s default content policy blocks the script.","lesson":"A strict content policy can stop a flaw nobody has found yet."},{"id":"CVE-2025-29927","name":"Next.js","kind":"Access bypass","cwe":"CWE-285","date":"2025-03-21","score":9.1,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N","scoredBy":"CVE record","exploited":"2026-12-16","ransomware":false,"attack":null,"what":"Adding one internal header to a request made Next.js skip its middleware, along with any permission check placed there.","lesson":"Check permission next to the data, on every request."},{"id":"CVE-2024-47875","name":"DOMPurify","kind":"Script injection","cwe":"CWE-79","date":"2024-10-11","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:H/A:H","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"raw-html","what":"DOMPurify cleans HTML so that websites can show it safely. Very deep nesting made the browser rebuild the page differently from what had been checked, and scripts could slip through.","lesson":"If you don’t need to accept HTML, don’t parse it at all."},{"id":"CVE-2024-6387","name":"regreSSHion","kind":"Race condition","cwe":"CWE-364","date":"2024-07-01","score":8.1,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":null,"what":"A flaw fixed in OpenSSH in 2006 came back when a later change removed the fix. With enough attempts, an attacker could run code on the server without logging in.","lesson":"Turn every security fix into a test, so it cannot quietly disappear."},{"id":"CVE-2024-38526","name":"polyfill.io (via pdoc)","kind":"Supply chain","cwe":"CWE-1395","date":"2024-06-25","score":7.2,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:N/A:L","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"outside-script","what":"The polyfill.io address was sold, and its script, loaded by more than 100,000 websites, began sending some visitors malicious code. This record covers pdoc, a tool whose pages linked to it.","lesson":"Keep your own copy of every script your page needs.","note":"The record lists 0 after adjustments that apply only to pdoc. This is its base score."},{"id":"CVE-2024-34102","name":"CosmicSting","kind":"File access","cwe":"CWE-611","date":"2024-06-13","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2024-07-17","ransomware":false,"attack":"exfiltrate","what":"A crafted XML file could read secret keys from Adobe Commerce and Magento shops. Thieves used the keys to add scripts that copied card numbers at checkout.","lesson":"Limit where a page may send data, so stolen details have nowhere to go."},{"id":"CVE-2024-3094","name":"xz backdoor","kind":"Supply chain","cwe":"CWE-506","date":"2024-03-29","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":null,"what":"Someone spent about two years earning trust in a small compression project, then hid a backdoor aimed at SSH servers. An engineer found it because logins had become half a second slower.","lesson":"Know what your software is built from, and look into odd behavior."},{"id":"CVE-2024-1709","name":"ScreenConnect","kind":"Access bypass","cwe":"CWE-288","date":"2024-02-21","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2024-02-22","ransomware":true,"attack":null,"what":"Adding a slash to one address reopened the setup wizard on remote-support servers that were already in use. Anyone could create a new administrator account.","lesson":"Keep remote-access tools off the open internet, and patch them the same day."},{"id":"CVE-2023-4966","name":"Citrix Bleed","kind":"Memory leak","cwe":"CWE-119","date":"2023-10-10","score":9.4,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:L","scoredBy":"CVE record","exploited":"2023-10-18","ransomware":true,"attack":null,"what":"Citrix gateways could be made to reveal pieces of memory, including the session tokens of people already logged in. LockBit used them to get in with no password and no MFA code.","lesson":"After patching, end every open session. A patch does not cancel a stolen one."},{"id":"CVE-2023-44487","name":"HTTP/2 Rapid Reset","kind":"Overload","cwe":"CWE-400","date":"2023-10-10","score":7.5,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H","scoredBy":"CISA","exploited":"2023-10-10","ransomware":false,"attack":null,"what":"Attackers opened and canceled web requests so quickly that servers ran out of capacity. Google measured one attack at 398 million requests per second.","lesson":"Put a limit on everything a stranger can ask your server to do."},{"id":"CVE-2023-4863","name":"WebP images","kind":"Memory error","cwe":"CWE-787","date":"2023-09-12","score":8.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2023-09-13","ransomware":false,"attack":null,"what":"A malformed picture could take control of a browser. The same image code was built into many other apps, and each one needed its own update.","lesson":"Restart your browser when it asks. The update does nothing until you do."},{"id":"CVE-2023-38831","name":"WinRAR","kind":"Disguised file","cwe":"CWE-351","date":"2023-08-23","score":7.8,"version":"3.1","vector":"CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2023-08-24","ransomware":true,"attack":null,"what":"Opening a harmless-looking picture or document inside a ZIP could start a hidden program instead.","lesson":"Some apps never update themselves. Check those by hand."},{"id":"CVE-2022-25883","name":"semver","kind":"Slow pattern","cwe":"CWE-1333","date":"2023-06-21","score":5.3,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"freeze","what":"One crafted version number could keep this widely used npm package matching text for so long that the program hung.","lesson":"Limit input length, and avoid patterns that can backtrack without end."},{"id":"CVE-2023-34362","name":"MOVEit","kind":"SQL injection","cwe":"CWE-89","date":"2023-06-02","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2023-06-02","ransomware":true,"attack":null,"what":"Text sent to a file-transfer product ended up inside its database commands. The Clop gang used it to copy files from more than 2,000 organizations.","lesson":"Use parameterized queries, and delete files you no longer need to hold."},{"id":"CVE-2023-23397","name":"Outlook reminder","kind":"Credential theft","cwe":"CWE-20","date":"2023-03-14","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2023-03-14","ransomware":false,"attack":null,"what":"An email with a booby-trapped reminder made Outlook send the user’s login hash to an attacker. Nobody had to open or click anything.","lesson":"Some attacks need no mistake from you. Updates are the defense."},{"id":"CVE-2021-23648","name":"sanitize-url","kind":"Script injection","cwe":null,"date":"2022-03-16","score":5.4,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"bad-link","what":"This library was meant to remove dangerous links, but some disguises got past it and could still run a script.","lesson":"List what is allowed instead of chasing what is forbidden."},{"id":"CVE-2021-44228","name":"Log4Shell","kind":"Code injection","cwe":"CWE-502","date":"2021-12-10","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2021-12-10","ransomware":true,"attack":"run-text","what":"Log4j, a logging library used across Java software, obeyed commands hidden in the text it recorded. Typing one line into a chat box or login form could hand over a server.","lesson":"Text from outside is data. Never let it act as an instruction."},{"id":"CVE-2021-42574","name":"Trojan Source","kind":"Hidden text","cwe":null,"date":"2021-11-01","score":8.3,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H","scoredBy":"NVD","exploited":null,"ransomware":false,"attack":"hidden-text","what":"Invisible Unicode characters can reorder text on screen, so code reads one way to a person and runs another way on a computer.","lesson":"Make hidden characters visible before you trust text."},{"id":"CVE-2021-41773","name":"Apache path traversal","kind":"File access","cwe":"CWE-22","date":"2021-10-05","score":7.5,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N","scoredBy":"CISA","exploited":"2021-11-03","ransomware":true,"attack":null,"what":"A change in Apache 2.4.49 let anyone step outside the website’s folder with a disguised ../ and read other files on the server.","lesson":"Deny access by default, and keep private files off public servers."},{"id":"CVE-2021-34527","name":"PrintNightmare","kind":"Privilege escalation","cwe":"CWE-269","date":"2021-07-02","score":8.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2021-11-03","ransomware":true,"attack":null,"what":"The Windows print service let an ordinary user take full control of a computer, including the servers that manage a whole company network.","lesson":"Switch off services you don’t use. Most servers never print."},{"id":"CVE-2020-11023","name":"jQuery","kind":"Script injection","cwe":"CWE-79","date":"2020-04-29","score":6.9,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:N","scoredBy":"CVE record","exploited":"2025-01-23","ransomware":false,"attack":"text","what":"jQuery could run code hidden in \u003coption> tags, even in HTML that had already been cleaned. CISA listed it as exploited in January 2025, almost five years after the fix.","lesson":"Put text on a page as text, never as HTML."},{"id":"CVE-2019-10744","name":"lodash","kind":"Prototype pollution","cwe":null,"date":"2019-07-25","score":9.1,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H","scoredBy":"NVD","exploited":null,"ransomware":false,"attack":"poison","what":"Merging crafted data with this popular JavaScript library could add a property to every object in the program at once.","lesson":"Drop keys you don’t expect, above all __proto__ and constructor."},{"id":"CVE-2017-5754","name":"Meltdown","kind":"Hardware flaw","cwe":"CWE-200","date":"2018-01-04","score":5.6,"version":"3.1","vector":"CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:C/C:H/I:N/A:N","scoredBy":"CISA","exploited":null,"ransomware":false,"attack":null,"what":"Processors worked ahead of their own permission checks and left traces. A program could use them to read memory that should have been out of reach.","lesson":"Chips have flaws too. Install system and firmware updates."},{"id":"CVE-2017-0144","name":"EternalBlue","kind":"Memory error","cwe":"CWE-20","date":"2017-03-17","score":8.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2022-02-10","ransomware":true,"attack":null,"what":"The WannaCry worm used this Windows file-sharing flaw to spread from computer to computer with no clicks. Microsoft had released the fix two months earlier.","lesson":"Install updates within days, and turn off old protocols such as SMBv1."},{"id":"CVE-2017-5638","name":"Apache Struts (Equifax)","kind":"Code injection","cwe":"CWE-755","date":"2017-03-11","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2021-11-03","ransomware":true,"attack":null,"what":"A crafted web request made servers run commands. Equifax left one system unpatched for months after the March 2017 fix, and lost data on about 147 million people.","lesson":"You can only patch what you know you have. Keep a list."},{"id":"CVE-2014-0160","name":"Heartbleed","kind":"Memory leak","cwe":"CWE-125","date":"2014-04-07","score":7.5,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N","scoredBy":"CISA","exploited":"2022-05-04","ransomware":false,"attack":null,"what":"OpenSSL believed what a visitor said about the length of a short message, and replied with up to 64 KB of its own memory. That could include passwords and private keys.","lesson":"Never trust a length, size or count that someone else supplies."},{"id":"CVE-2008-4250","name":"Conficker’s way in","kind":"Memory error","cwe":"CWE-119","date":"2008-10-23","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2026-05-20","ransomware":false,"attack":null,"what":"The Conficker worm spread through this Windows network flaw from 2008. CISA added it to its exploited list in May 2026, more than 17 years after the patch.","lesson":"Unsupported systems stay open for good. Replace them or cut them off."}]};
+const DATA = {"read":"2026-12-24","catalog":{"version":"2026.12.23","listed":1867,"ransomware":366,"records":453554,"topShare":848,"top":[{"cwe":"CWE-78","label":"Input run as a system command","count":123},{"cwe":"CWE-20","label":"Input not checked","count":122},{"cwe":"CWE-787","label":"Writing outside memory bounds","count":109},{"cwe":"CWE-416","label":"Using memory after freeing it","count":96},{"cwe":"CWE-119","label":"Other memory-bounds errors","count":88},{"cwe":"CWE-22","label":"Reaching files outside a folder","count":85},{"cwe":"CWE-502","label":"Rebuilding objects from untrusted data","count":75},{"cwe":"CWE-94","label":"Input run as program code","count":75},{"cwe":"CWE-287","label":"Login check that can be fooled","count":55},{"cwe":"CWE-306","label":"No login check at all","count":46}]},"cves":[{"id":"CVE-2026-140097","name":"Vite","kind":"Code injection","cwe":"CWE-116","date":"2026-11-30","score":9.1,"version":"4.0","vector":"CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N","scoredBy":"CVE record","exploited":"2026-12-11","ransomware":false,"attack":null,"what":"Vite’s development server copied part of a request into JavaScript it generated, without escaping it. Anyone who could reach the server could read its files and run code on it.","lesson":"Escape outside text for the exact place it lands, and keep development servers off shared networks."},{"id":"CVE-2026-132224","name":"Optimizely","kind":"Supply chain","cwe":"CWE-642","date":"2026-11-18","score":7.1,"version":"4.0","vector":"CVSS:4.0/AV:N/AC:H/AT:N/PR:L/UI:N/VC:N/VI:H/VA:N/SC:H/SI:H/SA:N","scoredBy":"CVE record","exploited":"2026-11-24","ransomware":false,"attack":"outside-script","what":"A flaw in Optimizely’s sign-up flow let attackers change the script that customer websites load from its servers. Their code then ran in the browsers of people visiting those sites.","lesson":"A script loaded from another company has full power over your page."},{"id":"CVE-2026-45321","name":"TanStack packages","kind":"Supply chain","cwe":"CWE-506","date":"2026-05-12","score":9.6,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2026-05-27","ransomware":true,"attack":null,"what":"On May 11, 2026, attackers published 84 poisoned versions of 42 TanStack packages in about six minutes. Installing one could send a developer’s cloud keys, GitHub tokens and SSH keys to them.","lesson":"Every package is code you choose to run. Use few, lock their versions, and wait a few days before taking a new one unless it fixes a security flaw."},{"id":"CVE-2026-34621","name":"Acrobat Reader","kind":"Prototype pollution","cwe":"CWE-1321","date":"2026-04-11","score":8.6,"version":"3.1","vector":"CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2026-04-13","ransomware":false,"attack":"poison","what":"A booby-trapped PDF could change the template that JavaScript objects inside Adobe Reader inherit from, then run the attacker’s code when the file was opened.","lesson":"Copy only the fields you expect. Never merge unknown ones into your own objects."},{"id":"CVE-2025-55182","name":"React2Shell","kind":"Unsafe deserialization","cwe":"CWE-502","date":"2025-12-03","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2025-12-05","ransomware":true,"attack":"builtin","what":"React Server Components followed property names chosen by the visitor, including built-in ones. One crafted request, with no login, could run code on the server.","lesson":"Never let outside input choose which property or function your code reaches."},{"id":"CVE-2025-53770","name":"ToolShell (SharePoint)","kind":"Unsafe deserialization","cwe":"CWE-502","date":"2025-07-20","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2025-07-20","ransomware":true,"attack":null,"what":"SharePoint servers rebuilt objects from data sent by strangers, which let them run code. Attackers also stole the servers’ signing keys, so they could return after the patch.","lesson":"After a break-in, replace every key and password the server held, as well as patching it."},{"id":"CVE-2025-4123","name":"Grafana","kind":"Script injection","cwe":"CWE-79","date":"2025-05-22","score":7.6,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:L/A:L","scoredBy":"CVE record","exploited":"2026-12-16","ransomware":false,"attack":"exfiltrate","what":"A crafted link could redirect Grafana to an attacker’s site and load a plugin that ran in the victim’s browser. Grafana has a content policy that blocks the script, but it is off until the owner turns it on.","lesson":"A strict content policy can stop a flaw nobody has found yet. Check that yours is switched on."},{"id":"CVE-2025-29927","name":"Next.js","kind":"Access bypass","cwe":"CWE-285","date":"2025-03-21","score":9.1,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N","scoredBy":"CVE record","exploited":"2026-12-16","ransomware":false,"attack":null,"what":"Adding one internal header to a request made Next.js skip its middleware, along with any permission check placed there.","lesson":"Check permission next to the data, on every request."},{"id":"CVE-2024-47875","name":"DOMPurify","kind":"Script injection","cwe":"CWE-79","date":"2024-10-11","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:H/A:H","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"raw-html","what":"DOMPurify cleans HTML so that websites can show it safely. Very deep nesting made the browser rebuild the page differently from what had been checked, and scripts could slip through.","lesson":"If you don’t need to accept HTML, don’t parse it at all."},{"id":"CVE-2024-6387","name":"regreSSHion","kind":"Race condition","cwe":"CWE-364","date":"2024-07-01","score":8.1,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":null,"what":"A flaw fixed in OpenSSH in 2006 came back when a later change removed the fix. With enough attempts, an attacker could run code on the server without logging in.","lesson":"Turn every security fix into a test, so it cannot quietly disappear."},{"id":"CVE-2024-38526","name":"polyfill.io (via pdoc)","kind":"Supply chain","cwe":"CWE-1395","date":"2024-06-25","score":7.2,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:N/A:L","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"outside-script","what":"The polyfill.io address was sold, and its script, loaded by more than 100,000 websites, began sending some visitors malicious code. This record covers pdoc, a tool whose pages linked to it.","lesson":"Keep your own copy of every script your page needs.","note":"The record lists 0 after adjustments that apply only to pdoc. This is its base score."},{"id":"CVE-2024-34102","name":"CosmicSting","kind":"File access","cwe":"CWE-611","date":"2024-06-13","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2024-07-17","ransomware":false,"attack":"exfiltrate","what":"A crafted XML file could read secret keys from Adobe Commerce and Magento shops. Thieves used the keys to add scripts that copied card numbers at checkout.","lesson":"Limit where a page may send data, so stolen details have nowhere to go."},{"id":"CVE-2024-3094","name":"xz backdoor","kind":"Supply chain","cwe":"CWE-506","date":"2024-03-29","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":null,"what":"Someone spent about two years earning trust in a small compression project, then hid a backdoor aimed at SSH servers. An engineer found it because logins had become half a second slower.","lesson":"Know what your software is built from, and look into odd behavior."},{"id":"CVE-2024-1709","name":"ScreenConnect","kind":"Access bypass","cwe":"CWE-288","date":"2024-02-21","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2024-02-22","ransomware":true,"attack":null,"what":"Adding a slash to one address reopened the setup wizard on remote-support servers that were already in use. Anyone could create a new administrator account.","lesson":"Keep remote-access tools off the open internet, and patch them the same day."},{"id":"CVE-2023-4966","name":"Citrix Bleed","kind":"Exposed memory","cwe":"CWE-119","date":"2023-10-10","score":9.4,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:L","scoredBy":"CVE record","exploited":"2023-10-18","ransomware":true,"attack":null,"what":"Citrix gateways could be made to reveal pieces of memory, including the session tokens of people already logged in. LockBit used them to get in with no password and no MFA code.","lesson":"After patching, end every open session. A patch does not cancel a stolen one."},{"id":"CVE-2023-44487","name":"HTTP/2 Rapid Reset","kind":"Overload","cwe":"CWE-400","date":"2023-10-10","score":7.5,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H","scoredBy":"CISA","exploited":"2023-10-10","ransomware":false,"attack":null,"what":"Attackers opened and canceled web requests so quickly that servers ran out of capacity. Google measured one attack at 398 million requests per second.","lesson":"Put a limit on everything a stranger can ask your server to do."},{"id":"CVE-2023-4863","name":"WebP images","kind":"Memory error","cwe":"CWE-787","date":"2023-09-12","score":8.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2023-09-13","ransomware":false,"attack":null,"what":"A malformed picture could take control of a browser. The same image code was built into many other apps, and each one needed its own update.","lesson":"Restart your browser when it asks. The update does nothing until you do."},{"id":"CVE-2023-38831","name":"WinRAR","kind":"Disguised file","cwe":"CWE-351","date":"2023-08-23","score":7.8,"version":"3.1","vector":"CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2023-08-24","ransomware":true,"attack":null,"what":"Opening a harmless-looking picture or document inside a ZIP could start a hidden program instead.","lesson":"Some apps never update themselves. Check those by hand."},{"id":"CVE-2022-25883","name":"semver","kind":"Slow pattern","cwe":"CWE-1333","date":"2023-06-21","score":5.3,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"freeze","what":"One crafted version range could keep this widely used npm package matching text for so long that the program hung.","lesson":"Limit input length, and avoid patterns that can backtrack without end."},{"id":"CVE-2023-34362","name":"MOVEit","kind":"SQL injection","cwe":"CWE-89","date":"2023-06-02","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2023-06-02","ransomware":true,"attack":null,"what":"Text sent to a file-transfer product ended up inside its database commands. The Clop gang used it to copy files from more than 2,000 organizations.","lesson":"Use parameterized queries, and delete files you no longer need to hold."},{"id":"CVE-2023-23397","name":"Outlook reminder","kind":"Credential theft","cwe":"CWE-20","date":"2023-03-14","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2023-03-14","ransomware":false,"attack":null,"what":"An email with a booby-trapped reminder made Outlook send the user’s login hash to an attacker. Nobody had to open or click anything.","lesson":"Some attacks need no mistake from you. Updates are the defense."},{"id":"CVE-2021-23648","name":"sanitize-url","kind":"Script injection","cwe":null,"date":"2022-03-16","score":5.4,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N","scoredBy":"CVE record","exploited":null,"ransomware":false,"attack":"bad-link","what":"This library was meant to remove dangerous links, but some disguises got past it and could still run a script.","lesson":"List what is allowed instead of chasing what is forbidden."},{"id":"CVE-2021-44228","name":"Log4Shell","kind":"Code injection","cwe":"CWE-502","date":"2021-12-10","score":10,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2021-12-10","ransomware":true,"attack":"run-text","what":"Log4j, a logging library used across Java software, obeyed commands hidden in the text it recorded. Typing one line into a chat box or login form could hand over a server.","lesson":"Text from outside is data. Never let it act as an instruction."},{"id":"CVE-2021-42574","name":"Trojan Source","kind":"Hidden text","cwe":null,"date":"2021-11-01","score":8.3,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H","scoredBy":"NVD","exploited":null,"ransomware":false,"attack":"hidden-text","what":"Invisible Unicode characters can reorder text on screen, so code reads one way to a person and runs another way on a computer.","lesson":"Make hidden characters visible before you trust text."},{"id":"CVE-2021-41773","name":"Apache path traversal","kind":"File access","cwe":"CWE-22","date":"2021-10-05","score":7.5,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N","scoredBy":"CISA","exploited":"2021-11-03","ransomware":true,"attack":null,"what":"A change in Apache 2.4.49 let a disguised ../ step outside the website’s folder. Anyone could then read other files, unless the server denied access by default.","lesson":"Deny access by default, and keep private files off public servers."},{"id":"CVE-2021-34527","name":"PrintNightmare","kind":"Privilege escalation","cwe":"CWE-269","date":"2021-07-02","score":8.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CVE record","exploited":"2021-11-03","ransomware":true,"attack":null,"what":"The Windows print service let an ordinary user take full control of a computer, including the servers that manage a whole company network.","lesson":"Switch off services you don’t use. Most servers never print."},{"id":"CVE-2020-11023","name":"jQuery","kind":"Script injection","cwe":"CWE-79","date":"2020-04-29","score":6.9,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:N","scoredBy":"CVE record","exploited":"2025-01-23","ransomware":false,"attack":"text","what":"jQuery could run code hidden in \u003coption> tags, even in HTML that had already been cleaned. CISA listed it as exploited in January 2025, almost five years after the fix.","lesson":"Put text on a page as text, never as HTML."},{"id":"CVE-2019-10744","name":"lodash","kind":"Prototype pollution","cwe":null,"date":"2019-07-25","score":9.1,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H","scoredBy":"NVD","exploited":null,"ransomware":false,"attack":"poison","what":"Merging crafted data with this popular JavaScript library could add a property to every object in the program at once.","lesson":"Drop keys you don’t expect, above all __proto__ and constructor."},{"id":"CVE-2017-5754","name":"Meltdown","kind":"Hardware flaw","cwe":"CWE-200","date":"2018-01-04","score":5.6,"version":"3.1","vector":"CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:C/C:H/I:N/A:N","scoredBy":"CISA","exploited":null,"ransomware":false,"attack":null,"what":"Processors worked ahead of their own permission checks and left traces. A program could use them to read memory that should have been out of reach.","lesson":"Chips have flaws too. Install system and firmware updates."},{"id":"CVE-2017-0144","name":"EternalBlue","kind":"Memory error","cwe":"CWE-20","date":"2017-03-17","score":8.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2022-02-10","ransomware":true,"attack":null,"what":"The WannaCry worm used this Windows file-sharing flaw to spread from computer to computer with no clicks. Microsoft had released the fix two months earlier.","lesson":"Install updates within days, and turn off old protocols such as SMBv1."},{"id":"CVE-2017-5638","name":"Apache Struts (Equifax)","kind":"Code injection","cwe":"CWE-755","date":"2017-03-11","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2021-11-03","ransomware":true,"attack":null,"what":"A crafted web request made servers run commands. Equifax left one system unpatched for months after the March 2017 fix, and lost data on about 147 million people.","lesson":"You can only patch what you know you have. Keep a list."},{"id":"CVE-2014-0160","name":"Heartbleed","kind":"Exposed memory","cwe":"CWE-125","date":"2014-04-07","score":7.5,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N","scoredBy":"CISA","exploited":"2022-05-04","ransomware":false,"attack":null,"what":"OpenSSL believed what a visitor said about the length of a short message, and replied with up to 64 KB of its own memory. That could include passwords and private keys.","lesson":"Never trust a length, size or count that someone else supplies."},{"id":"CVE-2008-4250","name":"Conficker’s way in","kind":"Memory error","cwe":"CWE-119","date":"2008-10-23","score":9.8,"version":"3.1","vector":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","scoredBy":"CISA","exploited":"2026-05-20","ransomware":false,"attack":null,"what":"The Conficker worm spread through this Windows network flaw from 2008. CISA added it to its exploited list in May 2026, more than 17 years after the patch.","lesson":"Unsupported systems stay open for good. Replace them or cut them off."}]};
 
 // guard.js: the defenses, in one place.
 //
@@ -644,10 +677,16 @@ const DATA = {"read":"2026-12-24","catalog":{"version":"2026.12.23","listed":186
 
 // ---------------------------------------------------------------------------
 // Input size. CVE-2022-25883 (semver): one long, crafted string kept a program
-// busy until it hung. Everything a visitor types is cut to a fixed length first.
+// busy until it hung. Text that is only shown or searched is cut to a fixed length.
+// Text that is checked is refused when it is too long, because the part cut off
+// could change the answer: a shortened link can lead to another site.
 // ---------------------------------------------------------------------------
 function clip(text, max) {
   return typeof text === 'string' ? text.slice(0, max) : '';
+}
+
+function fits(text, max) {
+  return typeof text === 'string' && text.length <= max;
 }
 
 // ---------------------------------------------------------------------------
@@ -671,9 +710,10 @@ const HOSTS = new Set([
 ]);
 
 function safeLink(text) {
+  if (!fits(text, 2000)) return null;
   let url;
   try {
-    url = new URL(clip(text, 2000));
+    url = new URL(text);
   } catch {
     return null;
   }
@@ -731,20 +771,24 @@ function fill(node, attributes, children) {
 // text read differently from what a computer saw. This splits text into plain
 // strings and { hidden: 'U+202E' } markers, so the page can label each one.
 // ---------------------------------------------------------------------------
+// Unicode's own list of characters that are not drawn, then control codes and a few blanks.
 const HIDDEN =
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\u{e0000}-\u{e007f}]/u;
+  /^[\p{Default_Ignorable_Code_Point}\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\u2800\ufff9-\ufffc\u{1d159}]$/u;
+// Many emoji hold one or two of them as part of the picture, so an emoji is read as one piece.
+const PIECES =
+  /[0-9#*]\ufe0f\u20e3|\p{Extended_Pictographic}[\ufe0e\ufe0f\p{Emoji_Modifier}]?(?:\u200d\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]?)*|[^]/gu;
 
 function reveal(text) {
   const parts = [];
   let plain = '';
-  for (const character of text) {
-    if (!HIDDEN.test(character)) {
-      plain += character;
+  for (const piece of text.match(PIECES) ?? []) {
+    if (!HIDDEN.test(piece)) {
+      plain += piece;
       continue;
     }
     if (plain) parts.push(plain);
     plain = '';
-    const code = character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    const code = piece.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
     parts.push({ hidden: `U+${code}` });
   }
   if (plain) parts.push(plain);
@@ -760,12 +804,13 @@ function reveal(text) {
 function makeLibrary(cves) {
   const simple = (text) => text.toLowerCase().replaceAll('’', "'");
   const byId = new Map(cves.map((cve) => [cve.id, cve]));
+  const status = (cve) => (cve.ransomware ? 'exploited used by ransomware' : cve.exploited ? 'exploited' : '');
   const wordsIn = new Map(
-    cves.map((cve) => [cve.id, simple([cve.id, cve.name, cve.kind, cve.cwe, cve.what, cve.lesson].join(' '))]),
+    cves.map((cve) => [cve.id, simple([cve.id, cve.name, cve.kind, cve.cwe, cve.what, cve.lesson, status(cve)].join(' '))]),
   );
 
   function find(text) {
-    const id = clip(text, 20).trim().toUpperCase();
+    const id = fits(text, 20) ? text.trim().toUpperCase() : '';
     return /^CVE-\d{4}-\d{4,9}$/.test(id) ? (byId.get(id) ?? null) : null;
   }
 
@@ -795,7 +840,7 @@ function readSaved(input, rules) {
 }
 
 // cvss.js: the CVSS 3.1 base score, following the formula FIRST publishes at
-// https://www.first.org/cvss/v3-1/specification-document
+// https://www.first.org/cvss/v3.1/specification-document
 
 // Each option is [code, label, weight]. Scope has no weight: it changes the formula.
 const METRICS = [
@@ -823,7 +868,8 @@ const EXTRAS = new Set(['E', 'RL', 'RC', 'CR', 'IR', 'AR', 'MAV', 'MAC', 'MPR', 
 // Reads "CVSS:3.1/AV:N/AC:L/..." and returns { AV: 'N', ... }, or null if any part is
 // unknown, repeated or missing. The text is split, never matched against a pattern.
 function parseVector(text) {
-  const [version, ...parts] = clip(text, 200).trim().toUpperCase().split('/');
+  if (!fits(text, 200)) return null;
+  const [version, ...parts] = text.trim().toUpperCase().split('/');
   if (version !== 'CVSS:3.1' && version !== 'CVSS:3.0') return null;
   const found = new Map();
   for (const part of parts) {
@@ -899,8 +945,9 @@ function explain(chosen) {
 // features. Nothing leaves the device: every outside address ends in ".example", a name
 // reserved for documentation that never leads anywhere (RFC 2606).
 
-// If this ever ran as HTML, it would set window.breached.
-const EVIL = '<img src=x onerror="window.breached = true">';
+// If this ever ran as HTML, it would set window.breached. "data:" is an empty picture, so it
+// fails at once, without waiting for a network.
+const EVIL = '<img src=data: onerror="window.breached = true">';
 
 const DISGUISES = [
   'javascript:steal()',
@@ -926,12 +973,13 @@ const refuses = (action) => {
 };
 
 // Runs each action and waits for the browser's own report that the content policy blocked
-// it. A request that merely failed does not count. Every route uses its own address, so
-// one report cannot be mistaken for another.
+// it. A request that merely failed does not count, and neither does a policy that only
+// reports. Every route uses its own address, so one report cannot be mistaken for another.
 function blockedByPolicy(routes) {
   return new Promise((resolve) => {
     const blocked = new Set();
     const listen = (event) => {
+      if (event.disposition === 'report') return;
       for (const host of routes.keys()) if (event.blockedURI.startsWith(`https://${host}`)) blocked.add(host);
       if (blocked.size === routes.size) finish();
     };
@@ -956,7 +1004,7 @@ const makeAttacks = (library, rules) => [
     about: 'A name or comment that contains code, hoping the page will treat it as part of itself.',
     cves: ['CVE-2020-11023'],
     payload: EVIL,
-    code: [el],
+    code: [el, fill],
     run() {
       const shown = el('p', null, EVIL);
       const stopped = shown.childElementCount === 0 && shown.textContent === EVIL;
@@ -968,7 +1016,7 @@ const makeAttacks = (library, rules) => [
     title: 'Make the browser read text as HTML',
     about: 'Skips the page’s own code and asks the browser directly, in three different ways.',
     cves: ['CVE-2024-47875'],
-    payload: 'box.innerHTML = "<img src=x onerror=...>"',
+    payload: 'box.innerHTML = "<img src=data: onerror=...>"',
     policy: ['require-trusted-types-for', 'trusted-types'],
     async run() {
       const box = document.createElement('div');
@@ -978,13 +1026,16 @@ const makeAttacks = (library, rules) => [
         () => new DOMParser().parseFromString(EVIL, 'text/html'),
       ].filter(refuses).length;
       if (refused === 3) return { stopped: true, how: 'The browser refused all 3 attempts to turn text into HTML.' };
-      // Browsers from before Trusted Types do read the HTML. The second layer, script-src,
-      // must then keep the onerror code from running.
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      const ran = window.breached === true;
+      // Browsers from before Trusted Types do read the HTML. The second layer, script-src, must
+      // then keep the script from running when the picture fails. So wait until it has failed.
+      const failed = await new Promise((resolve) => {
+        box.querySelector('img')?.addEventListener('error', () => resolve(true));
+        setTimeout(resolve, 1500, false);
+      });
+      const stopped = failed && window.breached !== true;
       return {
-        stopped: !ran,
-        how: ran ? 'This browser read the HTML and ran the script inside it.' : 'This older browser read the HTML, but the content policy kept its script from running.',
+        stopped,
+        how: stopped ? 'This older browser read the HTML, but the content policy kept its script from running.' : 'This browser read the HTML and did not stop the script inside it.',
       };
     },
   },
@@ -1080,7 +1131,7 @@ const makeAttacks = (library, rules) => [
   {
     id: 'freeze',
     title: 'Freeze the page with a huge input',
-    about: 'Puts a million characters into the search box at once.',
+    about: 'Hands a million characters to the search at once.',
     cves: ['CVE-2022-25883'],
     payload: 'aaaaaaaaaaaaaaaaaaaa... (1,000,000 characters)',
     code: [clip],
@@ -1135,6 +1186,7 @@ const SORT = new Map([
   ['old', (a, b) => a.date.localeCompare(b.date)],
 ]);
 const ticks = new Map([...document.querySelectorAll('#protect input')].map((box) => [box.id, box]));
+const DRAFT_SIZE = 400;
 
 const RULES = {
   cve: (value) => (onScale.includes(library.find(value)) ? library.find(value).id : undefined),
@@ -1142,8 +1194,8 @@ const RULES = {
   query: (value) => (typeof value === 'string' ? clip(value, 80) : undefined),
   show: (value) => (SHOW.has(value) ? value : undefined),
   sort: (value) => (SORT.has(value) ? value : undefined),
-  draft: (value) => (typeof value === 'string' ? clip(value, 400) : undefined),
-  done: (value) => (Array.isArray(value) ? value.slice(0, 100).filter((id) => ticks.has(id)) : undefined),
+  draft: (value) => (typeof value === 'string' ? clip(value, DRAFT_SIZE) : undefined),
+  done: (value) => (Array.isArray(value) ? [...ticks.keys()].filter((id) => value.slice(0, 100).includes(id)) : undefined),
 };
 
 const state = {
@@ -1180,7 +1232,7 @@ const slider = { node: null, line: null, at: () => 0, over: () => 0 };
 const switches = new Map(); // 'AV:N' -> its radio button
 
 function buildScale() {
-  const best = onScale.toReversed();
+  const best = [...onScale].reverse();
   $('pick').append(...['Critical', 'High', 'Medium', 'Low'].flatMap((level) => {
     const flaws = best.filter((cve) => severity(cve.score) === level);
     return flaws.length ? [el('optgroup', { label: level }, flaws.map((cve) => el('option', { value: cve.id }, cve.name)))] : [];
@@ -1206,6 +1258,7 @@ function buildScale() {
   $('vector').addEventListener('input', () => {
     const chosen = parseVector($('vector').value);
     $('vectorNote').textContent = chosen ? '' : 'Not a complete CVSS 3.1 vector yet.';
+    $('reset').disabled = false;
     if (!chosen) return;
     state.vector = toVector(chosen);
     showScore();
@@ -1214,7 +1267,9 @@ function buildScale() {
     const box = $('ruler').getBoundingClientRect();
     const distance = (block) => Math.hypot(block.x - (event.clientX - box.left), (block.y - (event.clientY - box.top)) / 3);
     const nearest = blocks.reduce((best, block) => (distance(block) < distance(best) ? block : best));
-    choose(nearest.id);
+    // While the scale sticks to the top, its blocks are out of sight. A tap must not pick one then.
+    const visible = document.elementFromPoint(box.left + nearest.x, box.top + nearest.y);
+    if ($('ruler').contains(visible)) choose(nearest.id);
   });
   new ResizeObserver(drawRuler).observe($('ruler'));
 }
@@ -1328,9 +1383,11 @@ function drawRuler() {
 // ---------------------------------------------------------------------------
 // The attacks
 // ---------------------------------------------------------------------------
+// Browsers obey the policy only in <head>. If a host puts anything visible in front of it, it
+// ends up in <body> and is ignored, so the page must not present it as active.
 const policy = new Map(
-  document.querySelector('meta[http-equiv="Content-Security-Policy"]').content
-    .split('; ').map((line) => [line.split(' ')[0], line]),
+  (document.head.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content ?? '')
+    .split('; ').filter(Boolean).map((line) => [line.split(' ')[0], line]),
 );
 const attacks = makeAttacks(library, RULES);
 const verdicts = new Map();
@@ -1344,7 +1401,7 @@ function buildAttacks() {
     verdicts.set(attack.id, verdict);
     const defense = attack.code
       ? attack.code.map(String).join('\n\n')
-      : attack.policy.map((name) => policy.get(name)).join(';\n');
+      : attack.policy.map((name) => policy.get(name) ?? `${name}: not active`).join(';\n');
     return el('li', { id: `attack-${attack.id}` },
       el('div', { class: 'tried' },
         el('h3', null, attack.title),
@@ -1353,7 +1410,7 @@ function buildAttacks() {
       el('div', { class: 'result' },
         verdict,
         el('details', null,
-          el('summary', null, attack.code ? 'Code that stopped it' : 'Policy that stopped it'),
+          el('summary', null, attack.code ? 'See the code' : 'See the rules'),
           codeBlock(defense))));
   }));
   $('again').addEventListener('click', runAttacks);
@@ -1396,7 +1453,7 @@ function copyFrom(button, getText) {
 // The visitor's own text, put through the same checks
 function buildTry() {
   $('draft').addEventListener('input', () => {
-    state.draft = clip($('draft').value, 400);
+    state.draft = clip($('draft').value, DRAFT_SIZE);
     showTry();
   });
 }
@@ -1409,10 +1466,15 @@ function showTry() {
   const hidden = shown.querySelectorAll('mark').length;
   const made = shown.querySelectorAll('*').length - hidden;
   const known = library.find(trimmed);
+  const link = text.length === DRAFT_SIZE
+    ? 'Not checked. The box is full, so the end of the link may be missing.'
+    : safeLink(trimmed)
+      ? `Allowed: https, and on the list of ${HOSTS.size} trusted sites.`
+      : `Refused. Links must use https and go to one of ${HOSTS.size} listed sites.`;
 
   $('tried').replaceChildren(
     ...reading('As text on the page', [shown, `${[...text].length} characters, ${hidden} hidden, ${made} elements created.`]),
-    ...reading('As a link', [safeLink(trimmed) ? `Allowed: https, and on the list of ${HOSTS.size} trusted sites.` : `Refused. Links must use https and go to one of ${HOSTS.size} listed sites.`]),
+    ...reading('As a link', [link]),
     ...reading('As a CVE number', [known ? el('span', null, 'Found: ', flawLink(known.id), '.') : 'No match in this library.']),
     ...reading('As saved settings', [readSettings(text)]),
   );
@@ -1478,7 +1540,11 @@ function flawRow(cve) {
   if (cve.attack) links.push(el('a', { href: `#attack-${cve.attack}` }, 'See it tried on this page'));
   if (onScale.includes(cve)) {
     const button = el('button', { type: 'button', class: 'quiet' }, 'Show on the scale');
-    button.addEventListener('click', () => { choose(cve.id); $('severity').scrollIntoView(); });
+    button.addEventListener('click', () => {
+      choose(cve.id);
+      $('severity').scrollIntoView();
+      $('pick').focus({ preventScroll: true });
+    });
     links.push(button);
   }
 
@@ -1497,7 +1563,9 @@ function flawRow(cve) {
 
 function showLibrary() {
   const found = library.search(state.query).filter(SHOW.get(state.show)).sort(SORT.get(state.sort));
-  $('flaws').replaceChildren(...found.map((cve) => rows.get(cve.id)));
+  const list = found.map((cve) => rows.get(cve.id));
+  // Moving a row takes the keyboard focus away from it, so a list that is already right stays put.
+  if (list.length !== $('flaws').childElementCount || list.some((row, i) => row !== $('flaws').children[i])) $('flaws').replaceChildren(...list);
   $('found').textContent = found.length === 1 ? '1 flaw' : `${found.length} flaws`;
   $('none').hidden = found.length > 0;
   if ($('query').value !== state.query) $('query').value = state.query;
@@ -1519,14 +1587,16 @@ function followAddress() {
   if (!row.isConnected) clearFilters();
   row.open = true;
   row.scrollIntoView();
+  row.querySelector('summary').focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------------------
 // The checklist, and the policy in plain words
 // ---------------------------------------------------------------------------
 function buildChecklist() {
-  $('protect').addEventListener('change', () => {
-    state.done = [...ticks].filter(([, box]) => box.checked).map(([id]) => id);
+  $('protect').addEventListener('change', ({ target }) => {
+    Object.assign(state, loadTicks()); // another tab may have saved some since
+    state.done = [...ticks.keys()].filter((id) => (id === target.id ? target.checked : state.done.includes(id)));
     showChecklist();
     saveTicks();
   });
@@ -1545,7 +1615,7 @@ const MEANINGS = new Map([
   ['style-src', 'The same fingerprint rule for the page’s styles.'],
   ['font-src', 'The typeface is stored inside the page, so no font service learns about your visit.'],
   ['img-src', 'No pictures from anywhere. The page draws its own.'],
-  ['connect-src', 'The script cannot contact any server.'],
+  ['connect-src', 'The script cannot fetch or send data. WebRTC, made for video calls, is not covered.'],
   ['base-uri', 'No injected tag can redirect the page’s links.'],
   ['form-action', 'Forms cannot be sent anywhere.'],
   ['require-trusted-types-for', 'Text cannot be turned into HTML or code.'],
@@ -1553,7 +1623,8 @@ const MEANINGS = new Map([
 ]);
 
 function buildPolicy() {
-  $('policy').append(...[...policy].flatMap(([name, line]) => [
+  if (policy.size === 0) $('policy').replaceWith(el('p', { class: 'prose' }, 'None are active on this copy of the page. Something was added in front of them, so your browser ignores them.'));
+  else $('policy').append(...[...policy].flatMap(([name, line]) => [
     el('dt', null, el('code', null, line)),
     el('dd', null, MEANINGS.get(name) ?? ''),
   ]));
@@ -1577,11 +1648,20 @@ buildChecklist();
 buildPolicy();
 buildAttacks();
 buildTry();
-copyFrom($('copyVector'), () => state.vector);
+copyFrom($('copyVector'), () => $('vector').value);
 document.addEventListener('submit', (event) => event.preventDefault());
 showAll();
-addEventListener('hashchange', followAddress);
 followAddress();
+addEventListener('hashchange', followAddress);
+// A link to the address that is already open does not count as a change.
+document.addEventListener('click', ({ target }) => {
+  if (target.closest('a')?.hash === location.hash) setTimeout(followAddress);
+});
+// When you come back to a page, browsers empty some of its boxes or refill them with old choices.
+addEventListener('pageshow', () => setTimeout(() => {
+  Object.assign(state, loadTicks());
+  showAll();
+}));
 runAttacks();
 
 // On claude.ai a new version of the page reloads it for people who have it open. This

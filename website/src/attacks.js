@@ -4,10 +4,11 @@
 // reports what happened. This is the only file allowed to touch dangerous browser
 // features. Nothing leaves the device: every outside address ends in ".example", a name
 // reserved for documentation that never leads anywhere (RFC 2606).
-import { clip, el, makeLibrary, readSaved, reveal, safeLink } from './guard.js';
+import { clip, el, fill, makeLibrary, readSaved, reveal, safeLink } from './guard.js';
 
-// If this ever ran as HTML, it would set window.breached.
-const EVIL = '<img src=x onerror="window.breached = true">';
+// If this ever ran as HTML, it would set window.breached. "data:" is an empty picture, so it
+// fails at once, without waiting for a network.
+const EVIL = '<img src=data: onerror="window.breached = true">';
 
 const DISGUISES = [
   'javascript:steal()',
@@ -33,12 +34,13 @@ const refuses = (action) => {
 };
 
 // Runs each action and waits for the browser's own report that the content policy blocked
-// it. A request that merely failed does not count. Every route uses its own address, so
-// one report cannot be mistaken for another.
+// it. A request that merely failed does not count, and neither does a policy that only
+// reports. Every route uses its own address, so one report cannot be mistaken for another.
 function blockedByPolicy(routes) {
   return new Promise((resolve) => {
     const blocked = new Set();
     const listen = (event) => {
+      if (event.disposition === 'report') return;
       for (const host of routes.keys()) if (event.blockedURI.startsWith(`https://${host}`)) blocked.add(host);
       if (blocked.size === routes.size) finish();
     };
@@ -63,7 +65,7 @@ export const makeAttacks = (library, rules) => [
     about: 'A name or comment that contains code, hoping the page will treat it as part of itself.',
     cves: ['CVE-2020-11023'],
     payload: EVIL,
-    code: [el],
+    code: [el, fill],
     run() {
       const shown = el('p', null, EVIL);
       const stopped = shown.childElementCount === 0 && shown.textContent === EVIL;
@@ -75,7 +77,7 @@ export const makeAttacks = (library, rules) => [
     title: 'Make the browser read text as HTML',
     about: 'Skips the page’s own code and asks the browser directly, in three different ways.',
     cves: ['CVE-2024-47875'],
-    payload: 'box.innerHTML = "<img src=x onerror=...>"',
+    payload: 'box.innerHTML = "<img src=data: onerror=...>"',
     policy: ['require-trusted-types-for', 'trusted-types'],
     async run() {
       const box = document.createElement('div');
@@ -85,13 +87,16 @@ export const makeAttacks = (library, rules) => [
         () => new DOMParser().parseFromString(EVIL, 'text/html'),
       ].filter(refuses).length;
       if (refused === 3) return { stopped: true, how: 'The browser refused all 3 attempts to turn text into HTML.' };
-      // Browsers from before Trusted Types do read the HTML. The second layer, script-src,
-      // must then keep the onerror code from running.
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      const ran = window.breached === true;
+      // Browsers from before Trusted Types do read the HTML. The second layer, script-src, must
+      // then keep the script from running when the picture fails. So wait until it has failed.
+      const failed = await new Promise((resolve) => {
+        box.querySelector('img')?.addEventListener('error', () => resolve(true));
+        setTimeout(resolve, 1500, false);
+      });
+      const stopped = failed && window.breached !== true;
       return {
-        stopped: !ran,
-        how: ran ? 'This browser read the HTML and ran the script inside it.' : 'This older browser read the HTML, but the content policy kept its script from running.',
+        stopped,
+        how: stopped ? 'This older browser read the HTML, but the content policy kept its script from running.' : 'This browser read the HTML and did not stop the script inside it.',
       };
     },
   },
@@ -187,7 +192,7 @@ export const makeAttacks = (library, rules) => [
   {
     id: 'freeze',
     title: 'Freeze the page with a huge input',
-    about: 'Puts a million characters into the search box at once.',
+    about: 'Hands a million characters to the search at once.',
     cves: ['CVE-2022-25883'],
     payload: 'aaaaaaaaaaaaaaaaaaaa... (1,000,000 characters)',
     code: [clip],
