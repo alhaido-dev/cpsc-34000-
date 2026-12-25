@@ -35,6 +35,11 @@ export const HOSTS = new Set([
   'www.reportfraud.police.uk',
   'antifraudcentre-centreantifraude.ca',
   'www.cyber.gov.au',
+  'www.europol.europa.eu',
+  'www.metmuseum.org',
+  'www.gutenberg.org',
+  'pubmed.ncbi.nlm.nih.gov',
+  'en.wikipedia.org',
 ]);
 
 export function safeLink(text) {
@@ -58,13 +63,11 @@ export function safeLink(text) {
 // ---------------------------------------------------------------------------
 export const TAGS = new Set([
   'a', 'button', 'code', 'dd', 'details', 'div', 'dt', 'fieldset', 'h3', 'h4', 'i', 'input',
-  'label', 'legend', 'li', 'mark', 'optgroup', 'option', 'p', 'pre', 'small', 'span', 'strong',
-  'summary',
+  'label', 'legend', 'li', 'mark', 'p', 'pre', 'small', 'span', 'strong', 'summary', 'wbr',
 ]);
-export const DRAWING_TAGS = new Set(['g', 'line', 'path', 'polygon', 'rect', 'text', 'title']);
+export const DRAWING_TAGS = new Set(['g', 'path', 'text']);
 export const ATTRIBUTES = new Set([
-  'class', 'd', 'for', 'height', 'id', 'label', 'name', 'open', 'points', 'role', 'rx', 'type',
-  'value', 'width', 'x', 'x1', 'x2', 'y', 'y1', 'y2',
+  'class', 'd', 'for', 'id', 'name', 'open', 'role', 'type', 'value', 'x', 'y',
 ]);
 
 export function el(tag, attributes, ...children) {
@@ -148,6 +151,19 @@ export function makeLibrary(cves) {
   }
 
   return { find, search };
+}
+
+// ---------------------------------------------------------------------------
+// Chance. CVE-2024-31497 (PuTTY): secret numbers that were not quite random gave a
+// private key away. This draws from the browser's cryptographic source. 256 values
+// do not share out evenly over most counts, so the few left over are drawn again:
+// keeping them would favor the first numbers, the way a worn roulette wheel does.
+// ---------------------------------------------------------------------------
+export function fairPick(count, nextByte = () => crypto.getRandomValues(new Uint8Array(1))[0]) {
+  const limit = 256 - (256 % count);
+  let byte;
+  do byte = nextByte(); while (byte >= limit);
+  return byte % count;
 }
 
 // ---------------------------------------------------------------------------

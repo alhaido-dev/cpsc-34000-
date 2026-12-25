@@ -2,3 +2,4 @@
 website/** text=auto eol=lf
 docs/** text=auto eol=lf
 *.woff2 binary
+*.webp binary

@@ -6,14 +6,14 @@
 // (CVE-2024-6387, regreSSHion).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { OUTPUT, SOURCE, build, fingerprint } from '../build.mjs';
 import { makeAttacks } from '../src/attacks.js';
 import { METRICS, baseScore, explain, parseVector, severity, toVector } from '../src/cvss.js';
-import { ATTRIBUTES, DRAWING_TAGS, HOSTS, TAGS, clip, draw, el, fits, makeLibrary, readSaved, reveal, safeLink } from '../src/guard.js';
+import { ATTRIBUTES, DRAWING_TAGS, HOSTS, TAGS, clip, draw, el, fairPick, fits, makeLibrary, readSaved, reveal, safeLink } from '../src/guard.js';
 
 const { cves, catalog } = JSON.parse(readFileSync(join(SOURCE, 'cves.json'), 'utf8'));
 const library = makeLibrary(cves);
@@ -28,10 +28,10 @@ const took = (action) => {
 // --- The guards -------------------------------------------------------------------
 
 test('the lists of what is allowed change only on purpose', () => {
-  assert.equal([...TAGS].join(' '), 'a button code dd details div dt fieldset h3 h4 i input label legend li mark optgroup option p pre small span strong summary');
-  assert.equal([...DRAWING_TAGS].join(' '), 'g line path polygon rect text title');
-  assert.equal([...ATTRIBUTES].join(' '), 'class d for height id label name open points role rx type value width x x1 x2 y y1 y2');
-  assert.equal([...HOSTS].join(' '), 'www.cve.org nvd.nist.gov pages.nist.gov www.cisa.gov www.first.org www.nomoreransom.org www.ic3.gov www.identitytheft.gov www.reportfraud.police.uk antifraudcentre-centreantifraude.ca www.cyber.gov.au');
+  assert.equal([...TAGS].join(' '), 'a button code dd details div dt fieldset h3 h4 i input label legend li mark p pre small span strong summary wbr');
+  assert.equal([...DRAWING_TAGS].join(' '), 'g path text');
+  assert.equal([...ATTRIBUTES].join(' '), 'class d for id name open role type value x y');
+  assert.equal([...HOSTS].join(' '), 'www.cve.org nvd.nist.gov pages.nist.gov www.cisa.gov www.first.org www.nomoreransom.org www.ic3.gov www.identitytheft.gov www.reportfraud.police.uk antifraudcentre-centreantifraude.ca www.cyber.gov.au www.europol.europa.eu www.metmuseum.org www.gutenberg.org pubmed.ncbi.nlm.nih.gov en.wikipedia.org');
 });
 
 test('clip and fits limit length and ignore anything that is not text', () => {
@@ -167,6 +167,21 @@ test('readSaved keeps expected fields only and changes no other object (CVE-2019
   for (const value of [null, undefined, 'text', 5, true, []]) assert.deepEqual(Object.keys(readSaved(value, rules)), []);
 });
 
+test('the wheel favors no number (CVE-2024-31497)', () => {
+  const pockets = cves.length + 1;
+  const hits = Array(pockets).fill(0);
+  for (let byte = 0; byte < 256; byte++) {
+    let draws = 0;
+    // The first draw is this byte. A byte that would favor some numbers has to be thrown away.
+    const number = fairPick(pockets, () => (draws++ ? 0 : byte));
+    if (draws === 1) hits[number] += 1;
+    assert.equal(draws, byte < 256 - (256 % pockets) ? 1 : 2, `byte ${byte}`);
+  }
+  assert.deepEqual(new Set(hits), new Set([Math.floor(256 / pockets)]), 'every number has the same chance');
+  const seen = new Set(Array.from({ length: 5000 }, () => fairPick(pockets)));
+  assert.equal(seen.size, pockets, 'and with real random numbers, every number comes up');
+});
+
 // --- The score formula ------------------------------------------------------------
 
 test('scores match the examples published by FIRST', () => {
@@ -272,6 +287,18 @@ test('the data is complete and consistent', () => {
   assert.ok(catalog.listed < catalog.records && catalog.ransomware < catalog.listed && catalog.topShare < catalog.listed);
 });
 
+test('the wheel and the deck have a place for every flaw', () => {
+  const code = readFileSync(join(SOURCE, 'app.js'), 'utf8');
+  const numbers = (name) => JSON.parse(code.match(new RegExp(`const ${name} = (?:new Set\\()?(\\[[\\d, ]+\\])`))[1]);
+  const [ring, red] = [numbers('RING'), new Set(numbers('RED'))];
+  assert.deepEqual([...ring].sort((a, b) => a - b), Array.from({ length: cves.length + 1 }, (_, i) => i), 'each number once, and zero');
+  assert.equal(ring[0], 0);
+  for (let i = 1; i < ring.length - 1; i++) assert.notEqual(red.has(ring[i]), red.has(ring[i + 1]), `${ring[i]} and ${ring[i + 1]} take turns in color`);
+  const suits = Map.groupBy(cves, (cve) => cve.suit);
+  assert.deepEqual([...suits.keys()].sort(), ['collars', 'horns', 'nooses', 'tethers']);
+  for (const [suit, held] of suits) assert.ok(held.length <= 13, `a suit has 13 cards, and ${suit} needs ${held.length}`);
+});
+
 test('sentences written by hand still agree with the data', () => {
   const named = (name) => cves.find((cve) => cve.name.startsWith(name));
   const text = page.replace(/<(script|style)>[\s\S]*?<\/\1>/g, '');
@@ -300,7 +327,37 @@ test('only attacks.js touches features that turn text into HTML or code (CVE-202
     const code = readFileSync(join(SOURCE, name), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(code, dangerous, name);
   }
-  assert.doesNotMatch(readFileSync(join(SOURCE, 'index.html'), 'utf8'), /\son\w+\s*=|\sstyle\s*=|\ssrc\s*=|javascript:|<(iframe|object|embed|base|form|link)\b/i);
+  // The only "src" allowed is a picture that the build stores in the page.
+  const markup = readFileSync(join(SOURCE, 'index.html'), 'utf8').replace(/ src="\{\{art_\w+\}\}"/g, '');
+  assert.doesNotMatch(markup, /\son\w+\s*=|\sstyle\s*=|\ssrc\s*=|\ssrcset\s*=|javascript:|<(iframe|object|embed|base|form|link)\b/i);
+});
+
+// The width and height written in a WebP file
+function sizeOf(webp) {
+  const kind = webp.toString('latin1', 12, 16);
+  if (kind === 'VP8X') return [webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1];
+  assert.equal(kind, 'VP8 ', 'a picture in a form this test can read');
+  return [webp.readUInt16LE(26) & 0x3fff, webp.readUInt16LE(28) & 0x3fff];
+}
+
+test('every picture and typeface is stored in the page, and every picture is described', () => {
+  const markup = page.replace(/<(script|style)>[\s\S]*?<\/\1>/g, '');
+  const pictures = [...markup.matchAll(/<img\s[^>]*>/g)].map(([tag]) => Object.fromEntries([...tag.matchAll(/ ([a-z]+)="([^"]*)"/g)].map(([, name, value]) => [name, value])));
+  assert.equal(pictures.length, 7);
+  for (const { src, alt, width, height } of pictures) {
+    const [type, data] = src.split(',');
+    assert.equal(type, 'data:image/webp;base64');
+    assert.deepEqual(sizeOf(Buffer.from(data, 'base64')).map(String), [width, height], 'its size is known before it is drawn');
+    assert.ok(alt.length > 40, alt);
+  }
+  const styles = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]).join('\n');
+  const kinds = [...styles.matchAll(/url\(("[^"]*"|[^)]*)\)/g)].map(([, target]) => target.match(/^"data:([\w/+]+)[;,]/)?.[1] ?? target.slice(0, 60));
+  assert.deepEqual([...new Set(kinds)].sort(), ['font/woff2', 'image/svg+xml', 'image/webp']);
+  assert.doesNotMatch(styles, /@import|image-set|expression\(/);
+  // The browser reads a picture kept in a variable again for every element that shows it. With
+  // the deck of cards that once took longer than everything else on the page together.
+  assert.doesNotMatch(styles, /--[\w-]+:[^;]{0,40}url\(/, 'no picture is kept in a variable');
+  assert.ok(page.indexOf('<script>') < page.lastIndexOf('<style>'), 'the wheel does not wait for the pictures on the walls');
 });
 
 test('the published page matches the sources', () => {
@@ -318,24 +375,33 @@ test('the build stops on a mistake, and works through a symbolic link', (t) => {
   assert.equal(run().status, 0);
   assert.equal(readFileSync(join(copy, 'docs', 'index.html'), 'utf8'), page);
   rmSync(join(copy, 'docs'), { recursive: true });
-  appendFileSync(join(website, 'src', 'app.js'), 'const = 1;\n');
-  assert.notEqual(run().status, 0);
-  assert.ok(!existsSync(join(copy, 'docs')), 'a broken page is never written');
+  const [lock, key] = ['lock.webp', 'key.webp'].map((name) => join(website, 'src', 'art', name));
+  const mistakes = [
+    ['a missing picture', () => renameSync(lock, `${lock}.old`), () => renameSync(`${lock}.old`, lock)],
+    ['a picture nobody uses', () => cpSync(lock, key), () => rmSync(key)],
+    ['a typing error in the script', () => appendFileSync(join(website, 'src', 'app.js'), 'const = 1;\n'), () => {}],
+  ];
+  for (const [mistake, make, undo] of mistakes) {
+    make();
+    assert.notEqual(run().status, 0, mistake);
+    assert.ok(!existsSync(join(copy, 'docs')), `${mistake}: a broken page is never written`);
+    undo();
+  }
 });
 
 const policy = page.match(/Content-Security-Policy" content="([^"]+)"/)[1];
 
-test('the policy holds the fingerprints of exactly this script and style', () => {
+test('the policy holds the fingerprints of exactly this script and these styles', () => {
   const [script, ...moreScripts] = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
-  const [style, ...moreStyles] = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]);
-  assert.equal(moreScripts.length + moreStyles.length, 0);
+  const styles = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]);
+  assert.deepEqual([moreScripts.length, styles.length], [0, 2]);
   assert.ok(policy.includes(`script-src 'self' ${fingerprint(script)};`));
-  assert.ok(policy.includes(`style-src ${fingerprint(style)};`));
+  assert.ok(policy.includes(`; style-src ${styles.map(fingerprint).join(' ')};`));
 });
 
 test('the policy is exactly this, and linked sites learn nothing about a visit', () => {
   assert.deepEqual(policy.replace(/sha256-[\w+/=]+/g, 'FINGERPRINT').split('; '), [
-    "default-src 'none'", "script-src 'self' 'FINGERPRINT'", "style-src 'FINGERPRINT'", 'font-src data:', "img-src 'none'", "connect-src 'none'",
+    "default-src 'none'", "script-src 'self' 'FINGERPRINT'", "style-src 'FINGERPRINT' 'FINGERPRINT'", 'font-src data:', 'img-src data:', "connect-src 'none'",
     "base-uri 'none'", "form-action 'none'", "require-trusted-types-for 'script'", "trusted-types 'none'",
   ]);
   assert.ok(page.includes('<meta name="referrer" content="no-referrer">'));

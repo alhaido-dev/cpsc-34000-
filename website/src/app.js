@@ -3,15 +3,37 @@
 // Text from outside reaches this page in five ways: the search box, the vector box, the
 // "try your own" box, the address bar, and data saved by an earlier visit. All five go
 // through guard.js before they are used.
-import { HOSTS, clip, draw, el, makeLibrary, readSaved, reveal, safeLink } from './guard.js';
+import { HOSTS, clip, draw, el, fairPick, makeLibrary, readSaved, reveal, safeLink } from './guard.js';
 import { METRICS, baseScore, explain, parseVector, severity, toVector } from './cvss.js';
 import { makeAttacks } from './attacks.js';
 
 const $ = (id) => document.getElementById(id);
 const library = makeLibrary(DATA.cves);
-const onScale = DATA.cves
-  .filter((cve) => cve.version.startsWith('3'))
-  .sort((a, b) => a.score - b.score || a.date.localeCompare(b.date));
+const onScale = DATA.cves.filter((cve) => cve.version.startsWith('3'));
+
+// The number of a flaw on the gaming table is its rank by score. Among equals, the oldest is first.
+// Zero stands for the flaws nobody knows about yet.
+const ranked = [...DATA.cves].sort((a, b) => b.score - a.score || a.date.localeCompare(b.date));
+const numberOf = (pick) => ranked.findIndex((cve) => cve.id === pick) + 1;
+const ZERO = 'zero';
+
+// The four suits of the Cloisters deck, in the order of the rows in deck.webp
+const SUITS = new Map([
+  ['horns', { name: 'Horns', means: 'Text taken as an order' }],
+  ['collars', { name: 'Collars', means: 'Doors and secrets left open' }],
+  ['nooses', { name: 'Nooses', means: 'Traps in things people trust' }],
+  ['tethers', { name: 'Tethers', means: 'Programs pushed past their limits' }],
+]);
+const RANKS = ['King', 'Queen', 'Knave', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1'];
+// A long word such as PrintNightmare may break before the second capital, but only where it does not fit on one line
+const name = (cve) => cve.name.split(' ').flatMap((word, i) => {
+  const [first, ...rest] = word.replace(/([a-z\d])([A-Z])/g, '$1|$2').split('|');
+  const whole = rest.length ? el('span', { class: 'word' }, first, rest.flatMap((part) => [el('wbr'), part])) : word;
+  return i ? [' ', whole] : [whole];
+});
+// A vector may break after a slash, but not inside a part such as AC:L
+const parts = (vector) => vector.split('/').flatMap((part, i) => (i ? ['/', el('wbr'), part] : [part]));
+const cardOf = (cve) => ({ row: [...SUITS.keys()].indexOf(cve.suit), column: ranked.filter((other) => other.suit === cve.suit).indexOf(cve) });
 
 // ---------------------------------------------------------------------------
 // State, and the rule each saved field must pass before it is used again
@@ -31,9 +53,11 @@ const ticks = new Map([...document.querySelectorAll('#protect input')].map((box)
 const DRAFT_SIZE = 400;
 
 const RULES = {
+  pick: (value) => (value === ZERO ? ZERO : library.find(value)?.id),
   cve: (value) => (onScale.includes(library.find(value)) ? library.find(value).id : undefined),
   vector: (value) => (parseVector(value) ? toVector(parseVector(value)) : undefined),
   query: (value) => (typeof value === 'string' ? clip(value, 80) : undefined),
+  suit: (value) => (value === 'all' || SUITS.has(value) ? value : undefined),
   show: (value) => (SHOW.has(value) ? value : undefined),
   sort: (value) => (SORT.has(value) ? value : undefined),
   draft: (value) => (typeof value === 'string' ? clip(value, DRAFT_SIZE) : undefined),
@@ -41,9 +65,11 @@ const RULES = {
 };
 
 const state = {
-  cve: 'CVE-2021-44228',
+  pick: 'CVE-2021-44228', // the number the ball is on
+  cve: 'CVE-2021-44228', // the flaw whose eight answers are on the table
   vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H',
   query: '',
+  suit: 'all',
   show: 'all',
   sort: 'new',
   draft: '<b onclick="steal()">Free prize</b>',
@@ -68,17 +94,130 @@ function saveTicks() {
 }
 
 // ---------------------------------------------------------------------------
-// The severity scale
+// The gaming table
 // ---------------------------------------------------------------------------
-const slider = { node: null, line: null, at: () => 0, over: () => 0 };
+// The order of the numbers round a European wheel. Without 34, 35 and 36 a few neighbors trade
+// places, so that red and black still take turns.
+const RING = [0, 15, 32, 4, 19, 2, 21, 17, 25, 6, 27, 13, 30, 11, 23, 8, 5, 10, 16, 24, 1, 33, 14, 20, 9, 31, 18, 22, 7, 29, 12, 28, 3, 26];
+const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32]);
+const colorOf = (number) => (number === 0 ? 'green' : RED.has(number) ? 'red' : 'black');
+const angleOf = (number) => (RING.indexOf(number) * 360) / RING.length;
+const pickOf = (number) => (number === 0 ? ZERO : ranked[number - 1].id);
+const bets = new Map(); // 'CVE-2021-44228' -> its radio button on the table
+
+function buildTable() {
+  $('ring').append(...RING.map(drawPocket));
+  $('numbers').append(...[0, ...ranked.keys()].map((_, number) => {
+    const cve = ranked[number - 1];
+    const pick = pickOf(number);
+    const button = el('input', { type: 'radio', name: 'number', value: pick });
+    bets.set(pick, button);
+    return el('label', { class: colorOf(number) }, button,
+      el('span', null, el('strong', null, String(number)), ' ', el('span', { class: 'name' }, cve ? name(cve) : 'Zero-day'), ' ', el('small', null, cve ? cve.score.toFixed(1) : '')));
+  }));
+  $('numbers').addEventListener('change', ({ target }) => choose(target.value));
+  $('spin').addEventListener('click', () => (wheel.landing ? land() : spin(RING[fairPick(RING.length)])));
+}
+
+// One pocket, drawn at the top of the wheel and then turned to its place
+function drawPocket(number) {
+  const half = Math.PI / RING.length;
+  const at = (radius, side) => `${(side * radius * Math.sin(half)).toFixed(1)} ${(-radius * Math.cos(half)).toFixed(1)}`;
+  const wedge = (inner, outer) => `M${at(outer, -1)}A${outer} ${outer} 0 0 1 ${at(outer, 1)}L${at(inner, 1)}A${inner} ${inner} 0 0 0 ${at(inner, -1)}Z`;
+  const pocket = draw('g', { class: colorOf(number) },
+    draw('path', { d: wedge(326, 393) }),
+    draw('path', { class: 'pit', d: wedge(262, 326) }),
+    draw('text', { x: 0, y: -346 }, String(number)));
+  pocket.style.transform = `rotate(${angleOf(number)}deg)`;
+  return pocket;
+}
+
+// The winning pocket always comes to rest at the top. "turned" is the angle of the wheel in
+// degrees, and "landing" is the timer of a ball that is still running.
+const wheel = { number: 0, turned: 0, moves: [], landing: 0 };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// The ball: its size, how far out it runs, and where it rests, in hundredths of the wheel
+const [BALL, RIM, POCKET] = [4.6, 42, 29.5];
+
+function turnTo(number, extra) {
+  for (const move of wheel.moves) move.cancel();
+  wheel.moves = [];
+  const short = (((-angleOf(number) - wheel.turned) % 360) + 360) % 360;
+  $('head').style.transition = wheel.turned === 0 ? 'none' : ''; // no turning while the page loads
+  wheel.turned += extra + (extra === 0 && short > 180 ? short - 360 : short);
+  wheel.number = number;
+  $('head').style.transform = `rotate(${wheel.turned}deg)`;
+}
+
+function spin(number) {
+  const from = wheel.turned;
+  turnTo(number, 720);
+  if (calm.matches) return land();
+  $('call').textContent = 'Rien ne va plus';
+
+  // The wheel turns one way and the ball runs the other way. From DROP on, the wheel carries the ball.
+  const DROP = 0.72;
+  const head = (t) => from + (wheel.turned - from) * (1 - (1 - t) ** 2.4);
+  const meet = head(DROP) + angleOf(number);
+  const run = 1800 - (((meet % 360) + 360) % 360);
+  const ball = (t) => (t < DROP ? meet + run * (1 - t / DROP) ** 1.7 : head(t) + angleOf(number));
+  const out = (t) => {
+    if (t < 0.07) return POCKET + (RIM - POCKET) * Math.sin((t / 0.07) * (Math.PI / 2));
+    if (t < 0.46) return RIM;
+    if (t >= DROP) return POCKET;
+    const fall = (t - 0.46) / (DROP - 0.46);
+    return POCKET + (RIM - POCKET) * Math.abs(Math.cos(fall * Math.PI * 2.5)) * (1 - fall) ** 1.6;
+  };
+  const steps = Array.from({ length: 121 }, (_, i) => i / 120);
+  const move = (id, transform) => $(id).animate(steps.map((t) => ({ transform: transform(t) })), 4600);
+  wheel.moves = [
+    move('head', (t) => `rotate(${head(t)}deg)`),
+    move('orbit', (t) => `rotate(${ball(t)}deg)`),
+    move('ball', (t) => `translateY(${(-out(t) / BALL) * 100}%)`),
+  ];
+  wheel.landing = setTimeout(land, 4600 * DROP);
+}
+
+// The ball is in its pocket. A second click on the button gets here early.
+const land = () => choose(pickOf(wheel.number));
+
+function choose(pick) {
+  const cve = library.find(pick);
+  if (!cve && pick !== ZERO) return;
+  state.pick = pick;
+  if (onScale.includes(cve)) Object.assign(state, { cve: cve.id, vector: cve.vector });
+  showPick();
+  showScore();
+}
+
+function showPick() {
+  const cve = library.find(state.pick);
+  const number = numberOf(state.pick);
+  clearTimeout(wheel.landing);
+  wheel.landing = 0;
+  if (wheel.number !== number) turnTo(number, 0);
+  $('plaque').setAttribute('class', `plaque ${cve ? severity(cve.score).toLowerCase() : 'zero'}`);
+  $('points').textContent = cve ? cve.score.toFixed(1) : '0';
+  $('rating').textContent = cve ? severity(cve.score) : 'No score yet';
+  $('flawName').textContent = cve ? cve.name : 'Zero-day';
+  $('flawText').textContent = cve
+    ? cve.what
+    : 'The house number. A zero-day is a flaw that attackers use before its maker has a fix, so there is no patch to install. You can still limit the damage: keep backups, give every account only the access it needs, and leave automatic updates on.';
+  $('flawLink').textContent = cve ? 'What to learn from it' : 'Get ready for one';
+  $('flawLink').setAttribute('href', cve ? `#${cve.id.toLowerCase()}` : '#protect');
+  // Said the way a croupier does
+  $('call').textContent = number
+    ? `${number}, ${RED.has(number) ? 'rouge' : 'noir'}, ${number % 2 ? 'impair' : 'pair'} et ${number < 19 ? 'manque' : 'passe'}`
+    : 'Z\u00e9ro';
+  bets.get(state.pick).checked = true;
+}
+
+// ---------------------------------------------------------------------------
+// The eight answers behind a score
+// ---------------------------------------------------------------------------
 const switches = new Map(); // 'AV:N' -> its radio button
 
-function buildScale() {
-  const best = [...onScale].reverse();
-  $('pick').append(...['Critical', 'High', 'Medium', 'Low'].flatMap((level) => {
-    const flaws = best.filter((cve) => severity(cve.score) === level);
-    return flaws.length ? [el('optgroup', { label: level }, flaws.map((cve) => el('option', { value: cve.id }, cve.name)))] : [];
-  }));
+function buildScore() {
   $('metrics').append(...METRICS.map(({ key, label, term, options }) =>
     el('fieldset', null,
       el('legend', null, label, ' ', el('small', null, term)),
@@ -88,10 +227,10 @@ function buildScale() {
         return el('label', null, button, el('span', null, text));
       })))));
 
-  $('pick').addEventListener('change', () => choose($('pick').value));
-  $('lower').addEventListener('click', () => step(-1));
-  $('higher').addEventListener('click', () => step(1));
-  $('reset').addEventListener('click', () => choose(state.cve));
+  $('reset').addEventListener('click', () => {
+    state.vector = library.find(state.cve).vector;
+    showScore();
+  });
   $('metrics').addEventListener('change', () => {
     const on = [...switches.keys()].filter((name) => switches.get(name).checked);
     state.vector = ['CVSS:3.1', ...on].join('/');
@@ -105,28 +244,6 @@ function buildScale() {
     state.vector = toVector(chosen);
     showScore();
   });
-  $('ruler').addEventListener('click', (event) => {
-    const box = $('ruler').getBoundingClientRect();
-    const distance = (block) => Math.hypot(block.x - (event.clientX - box.left), (block.y - (event.clientY - box.top)) / 3);
-    const nearest = blocks.reduce((best, block) => (distance(block) < distance(best) ? block : best));
-    // While the scale sticks to the top, its blocks are out of sight. A tap must not pick one then.
-    const visible = document.elementFromPoint(box.left + nearest.x, box.top + nearest.y);
-    if ($('ruler').contains(visible)) choose(nearest.id);
-  });
-  new ResizeObserver(drawRuler).observe($('ruler'));
-}
-
-function choose(id) {
-  const cve = library.find(id);
-  if (!onScale.includes(cve)) return;
-  state.cve = cve.id;
-  state.vector = cve.vector;
-  showScore();
-}
-
-function step(by) {
-  const next = onScale.findIndex((cve) => cve.id === state.cve) + by;
-  choose(onScale[(next + onScale.length) % onScale.length].id);
 }
 
 function showScore() {
@@ -137,89 +254,22 @@ function showScore() {
 
   $('score').textContent = score.toFixed(1);
   $('level').textContent = severity(score);
-  $('flawId').textContent = cve.id;
-  $('flawId').setAttribute('href', `#${cve.id.toLowerCase()}`);
-  $('flawText').textContent = changed
-    ? `You changed the settings. The real flaw scores ${cve.score.toFixed(1)}, ${severity(cve.score).toLowerCase()}.`
-    : cve.what;
+  $('total').setAttribute('class', `plaque ${severity(score).toLowerCase()}`);
+  $('marker').style.left = `${score * 10}%`;
+  $('origin').textContent = changed
+    ? `You changed the answers. The real flaw, ${cve.name}, scores ${cve.score.toFixed(1)}, ${severity(cve.score).toLowerCase()}.`
+    : state.pick === ZERO
+      ? `Nobody can answer for a flaw they do not know, so these are still the answers for ${cve.name}.`
+      : onScale.includes(library.find(state.pick))
+        ? `These are the answers for ${cve.name}.`
+        : `${library.find(state.pick).name} was scored with the newer CVSS 4.0, which asks other questions, so these are still the answers for ${cve.name}.`;
   $('reading').replaceChildren(el('strong', null, `${score.toFixed(1)} ${severity(score)}.`), ' ', explain(chosen));
-  $('pick').value = cve.id;
   $('reset').disabled = !changed;
   for (const { key } of METRICS) switches.get(`${key}:${chosen[key]}`).checked = true;
   if (document.activeElement !== $('vector')) {
     $('vector').value = state.vector;
     $('vectorNote').textContent = '';
   }
-  for (const block of blocks) block.node.classList.toggle('on', block.id === cve.id);
-  moveSlider(score);
-}
-
-function moveSlider(score) {
-  if (!slider.node) return;
-  slider.node.style.transform = `translateX(${slider.at(score)}px)`;
-  slider.line.setAttribute('y1', slider.over(score));
-}
-
-// A steel rule from 0 to 10. Each block standing on it is one flaw from the library.
-let blocks = [];
-function drawRuler() {
-  const box = $('ruler').getBoundingClientRect();
-  if (!box.width) return;
-  const edge = $('readout').getBoundingClientRect().left - box.left;
-  const at = (score) => edge + (score / 10) * (box.width - 2 * edge);
-  const small = box.width < 640;
-  const blockWidth = Math.min(Math.max((at(1) - at(0)) * 0.076, 2.5), 10);
-  const blockHeight = small ? 9 : 14;
-  const gap = small ? 2 : 3;
-
-  const stacks = new Map();
-  for (const cve of onScale) stacks.set(cve.score, [...(stacks.get(cve.score) ?? []), cve]);
-  const tallest = Math.max(...[...stacks.values()].map((stack) => stack.length));
-  const top = tallest * (blockHeight + gap) + 14;
-  const body = small ? 82 : 98;
-  const height = top + body + 10;
-  const tick = (i) => (i % 10 === 0 ? 30 : i % 5 === 0 ? 20 : 12);
-  const marks = (wanted) =>
-    Array.from({ length: 101 }, (_, i) => i).filter(wanted).map((i) => `M${at(i / 10).toFixed(2)} ${top}v${tick(i)}`).join('');
-
-  blocks = [];
-  const standing = [...stacks].flatMap(([score, stack]) =>
-    stack.map((cve, level) => {
-      const y = top - (level + 1) * (blockHeight + gap) + gap;
-      const node = draw('rect', { class: 'block', x: at(score) - blockWidth / 2, y, width: blockWidth, height: blockHeight, rx: 1 },
-        draw('title', null, `${cve.name}, ${cve.score.toFixed(1)}`));
-      blocks.push({ id: cve.id, x: at(score), y: y + blockHeight / 2, node });
-      return node;
-    }));
-
-  const zones = [['Low', 0, 4], ['Medium', 4, 7], ['High', 7, 9], ['Critical', 9, 10]];
-  const w = small ? 9 : 13;
-  slider.at = at;
-  slider.over = (score) => top - (stacks.get(score)?.length ?? 0) * (blockHeight + gap) - 12;
-  slider.line = draw('line', { x1: 0, x2: 0, y1: 0, y2: top });
-  slider.node = draw('g', { class: 'slider' },
-    slider.line,
-    draw('polygon', { class: 'lit', points: `0,${top} 0,${top + 40} ${-w},${top + 40} ${-w},${top + 14}` }),
-    draw('polygon', { class: 'shade', points: `0,${top} 0,${top + 40} ${w},${top + 40} ${w},${top + 14}` }));
-
-  $('ruler').setAttribute('height', height);
-  $('ruler').style.setProperty('--stack', `${top}px`); // how much slides away when the rule sticks to the top
-  $('ruler').replaceChildren(
-    draw('rect', { class: 'cast', x: 0, y: top + body, width: box.width, height: 10 }),
-    draw('rect', { class: 'steel', x: 0, y: top, width: box.width, height: body }),
-    draw('rect', { class: 'steelLow', x: 0, y: top + body * 0.62, width: box.width, height: body * 0.38 }),
-    draw('line', { class: 'glint', x1: 0, x2: box.width, y1: top + 0.75, y2: top + 0.75 }),
-    draw('path', { class: 'fine', d: marks((i) => i % 10 !== 0) }),
-    draw('path', { class: 'bold', d: marks((i) => i % 10 === 0) }),
-    ...Array.from({ length: 11 }, (_, i) => draw('text', { class: 'number', x: at(i), y: top + (small ? 57 : 60) }, String(i))),
-    ...zones.flatMap(([name, from, to]) => [
-      draw('text', { class: 'zone', x: at((from + to) / 2), y: top + (small ? 73 : 82) }, name),
-      draw('rect', { class: `band ${name.toLowerCase()}`, x: at(from) + 1.5, y: top + body - 5, width: at(to) - at(from) - 3, height: 5 }),
-    ]),
-    ...standing,
-    slider.node,
-  );
-  showScore();
 }
 
 // ---------------------------------------------------------------------------
@@ -267,7 +317,9 @@ async function runAttacks() {
     } catch (error) {
       result = { stopped: false, how: `The test itself failed: ${error.message}` };
     }
-    verdicts.get(attack.id).replaceChildren(el('strong', null, result.stopped ? 'Stopped.' : 'Not confirmed.'), ' ', result.how);
+    const verdict = verdicts.get(attack.id);
+    verdict.setAttribute('class', result.stopped ? 'verdict sealed' : 'verdict');
+    verdict.replaceChildren(el('strong', null, result.stopped ? 'Stopped.' : 'Not confirmed.'), ' ', result.how);
     return result.stopped;
   }));
   $('stopped').textContent = `${results.filter(Boolean).length} of ${results.length} stopped`;
@@ -356,8 +408,22 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const monthOf = (date) => MONTHS[Number(date.slice(5, 7)) - 1];
 const yearOf = (date) => date.slice(0, 4);
 
+// A card from the picture of the whole deck, which has 13 columns and 4 rows
+function face(className, column, row) {
+  const picture = el('i');
+  picture.style.backgroundPosition = `${(column / 12) * 100}% ${(row / 3) * 100}%`;
+  return el('span', { class: className }, picture);
+}
+
 function buildLibrary() {
   for (const cve of DATA.cves) rows.set(cve.id, flawRow(cve));
+  const suit = (value, ...content) => el('label', null, el('input', { type: 'radio', name: 'suit', value }), el('span', null, content));
+  $('suits').append(
+    suit('all', el('strong', null, 'The whole deck'), ' ', el('span', { class: 'means' }, `${DATA.cves.length} flaws`)),
+    ...[...SUITS].map(([value, { name, means }], row) =>
+      suit(value, face('emblem', 12, row), el('strong', null, name), ' ', el('span', { class: 'means' }, means))),
+  );
+  $('suits').addEventListener('change', ({ target }) => { state.suit = target.value; showLibrary(); });
   $('query').addEventListener('input', () => { state.query = clip($('query').value, 80); showLibrary(); });
   $('show').addEventListener('change', () => { state.show = $('show').value; showLibrary(); });
   $('sort').addEventListener('change', () => { state.sort = $('sort').value; showLibrary(); });
@@ -380,31 +446,39 @@ function flawRow(cve) {
     el('a', { href: `https://nvd.nist.gov/vuln/detail/${cve.id}` }, 'US vulnerability database'),
   ];
   if (cve.attack) links.push(el('a', { href: `#attack-${cve.attack}` }, 'See it tried on this page'));
-  if (onScale.includes(cve)) {
-    const button = el('button', { type: 'button', class: 'quiet' }, 'Show on the scale');
-    button.addEventListener('click', () => {
-      choose(cve.id);
-      $('severity').scrollIntoView();
-      $('pick').focus({ preventScroll: true });
-    });
-    links.push(button);
-  }
+  const button = el('button', { type: 'button', class: 'quiet' }, `See number ${numberOf(cve.id)} on the wheel`);
+  button.addEventListener('click', () => {
+    choose(cve.id);
+    $('table').scrollIntoView();
+    bets.get(cve.id).focus({ preventScroll: true });
+  });
+  links.push(button);
 
+  const { row, column } = cardOf(cve);
+  const suit = SUITS.get(cve.suit);
   return el('details', { id: cve.id.toLowerCase(), class: 'flaw' },
     el('summary', null,
-      el('span', { class: 'points' }, cve.score.toFixed(1)),
-      el('span', { class: 'title' }, el('strong', null, cve.name), ' ', el('small', null, cve.id)),
-      el('span', { class: 'kind' }, cve.kind),
-      el('span', { class: 'when' }, `${monthOf(cve.date).slice(0, 3)} ${yearOf(cve.date)}`),
-      el('span', { class: cve.exploited ? 'status hit' : 'status' }, status)),
+      face('face', column, row),
+      el('span', { class: 'title' }, el('strong', null, name(cve)), ' ', el('small', null, cve.id)),
+      ' ',
+      el('span', { class: `points ${severity(cve.score).toLowerCase()}` }, cve.score.toFixed(1), ' ', el('small', null, severity(cve.score))),
+      ' ',
+      el('span', { class: 'meta' },
+        el('span', { class: 'kind' }, cve.kind), ' ',
+        el('span', { class: 'when' }, `${monthOf(cve.date).slice(0, 3)} ${yearOf(cve.date)}`), ' ',
+        el('span', { class: cve.exploited ? 'status hit' : 'status' }, status))),
     el('div', { class: 'more' },
+      el('p', { class: 'rank' }, `${RANKS[column]} of ${suit.name}: ${suit.means.toLowerCase()}`),
       el('div', null, el('h4', null, 'What happened'), el('p', null, cve.what)),
       el('div', null, el('h4', null, 'What to learn from it'), el('p', { class: 'lesson' }, cve.lesson)),
-      el('div', { class: 'facts' }, el('p', null, facts), el('p', null, el('code', null, cve.vector), cve.cwe ? ` ${cve.cwe}` : ''), el('p', { class: 'links' }, links))));
+      el('div', { class: 'facts' }, el('p', null, facts), el('p', null, el('code', null, parts(cve.vector)), cve.cwe ? ` ${cve.cwe}` : ''), el('p', { class: 'links' }, links))));
 }
 
 function showLibrary() {
-  const found = library.search(state.query).filter(SHOW.get(state.show)).sort(SORT.get(state.sort));
+  const found = library.search(state.query)
+    .filter((cve) => state.suit === 'all' || cve.suit === state.suit)
+    .filter(SHOW.get(state.show))
+    .sort(SORT.get(state.sort));
   const list = found.map((cve) => rows.get(cve.id));
   // Moving a row takes the keyboard focus away from it, so a list that is already right stays put.
   if (list.length !== $('flaws').childElementCount || list.some((row, i) => row !== $('flaws').children[i])) $('flaws').replaceChildren(...list);
@@ -413,10 +487,11 @@ function showLibrary() {
   if ($('query').value !== state.query) $('query').value = state.query;
   $('show').value = state.show;
   $('sort').value = state.sort;
+  for (const button of $('suits').querySelectorAll('input')) button.checked = button.value === state.suit;
 }
 
 function clearFilters() {
-  Object.assign(state, { query: '', show: 'all' });
+  Object.assign(state, { query: '', suit: 'all', show: 'all' });
   showLibrary();
 }
 
@@ -454,9 +529,9 @@ function showChecklist() {
 const MEANINGS = new Map([
   ['default-src', 'Nothing loads unless a line below allows it.'],
   ['script-src', 'Runs the one script whose fingerprint matches, plus files from this page’s own address. Change a single character of the script and it stops running.'],
-  ['style-src', 'The same fingerprint rule for the page’s styles.'],
-  ['font-src', 'The typeface is stored inside the page, so no font service learns about your visit.'],
-  ['img-src', 'No pictures from anywhere. The page draws its own.'],
+  ['style-src', 'The same fingerprint rule for the page’s two style sheets.'],
+  ['font-src', 'The typefaces are stored inside the page, so no font service learns about your visit.'],
+  ['img-src', 'Only pictures stored inside the page itself. No address on the internet is allowed, so a hidden image cannot carry data away.'],
   ['connect-src', 'The script cannot fetch or send data. WebRTC, made for video calls, is not covered.'],
   ['base-uri', 'No injected tag can redirect the page’s links.'],
   ['form-action', 'Forms cannot be sent anywhere.'],
@@ -476,6 +551,7 @@ function buildPolicy() {
 // Start
 // ---------------------------------------------------------------------------
 function showAll() {
+  showPick();
   showScore();
   showTry();
   showLibrary();
@@ -483,7 +559,8 @@ function showAll() {
 }
 
 Object.assign(state, loadTicks());
-buildScale();
+buildTable();
+buildScore();
 buildExploited();
 buildLibrary();
 buildChecklist();
@@ -511,6 +588,7 @@ runAttacks();
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ ...state }));
 hot?.ready?.((saved) => {
-  Object.assign(state, readSaved(saved, RULES));
+  const kept = readSaved(saved, RULES);
+  Object.assign(state, { pick: kept.cve ?? state.pick }, kept); // an older version of the page saved no "pick"
   showAll();
 });
